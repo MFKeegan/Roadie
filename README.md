@@ -1,2 +1,2 @@
 # Roadie
-Roadie is a Stage Tour mod that allows loading custom songs into the game.
+Unofficial custom song loader and chart tools for Stage Tour. Bring your own charts and play them in-game.
