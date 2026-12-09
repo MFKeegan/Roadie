@@ -31,6 +31,8 @@ jobs:
       - uses: leafo/gh-actions-luarocks@v4
       - run: luarocks install luacov
       - name: Tests with coverage (pwsh is preinstalled, so package tests run too)
+        env:
+          ROADIE_NETWORK_TESTS: "1" # also build with the real, checksum-verified UE4SS download
         run: lua tests/run.lua --coverage --min-coverage 90
       - name: Extra fuzzing with a fresh seed
         run: ROADIE_FUZZ_ITERATIONS=5000 lua tests/run.lua fuzz
@@ -48,6 +50,10 @@ jobs:
       - uses: leafo/gh-actions-lua@v10
         with:
           luaVersion: "5.4"
+      - name: Install Inno Setup (for the installer tests)
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
       - name: Tests
         run: lua tests/run.lua
 
