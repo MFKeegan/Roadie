@@ -129,6 +129,123 @@ describe("songs.read_song", function()
         expect(s.charter).to_be("F")
     end)
 
+    describe("details from notes.chart", function()
+        local FROM_CHART = { name = "Chart Name", artist = "Chart Artist", album = "Chart Album", year = 2020 }
+        local function chart_meta(fields) return spy(function() return fields end) end
+
+        it("reads them when there's no song.ini", function()
+            local read = chart_meta(FROM_CHART)
+            local s = songs.read_song("x", node({ "notes.chart", "song.ogg" }), meta(VALID), read)
+            expect(read.calls[1][1]).to_be("/songs/x/notes.chart")
+            expect(s.name).to_be("Chart Name")
+            expect(s.artist).to_be("Chart Artist")
+            expect(s.year).to_be(2020)
+            expect(s.chart).to_be("/songs/x/notes.chart")
+        end)
+
+        it("fills in what song.ini leaves out, without overriding it", function()
+            local s = songs.read_song("x", node({ "song.ini", "notes.chart", "song.ogg" }),
+                meta({ name = "Ini Name", artist = "", album = "Ini Album" }), chart_meta(FROM_CHART))
+            expect(s.name).to_be("Ini Name")
+            expect(s.artist).to_be("Chart Artist")
+            expect(s.album).to_be("Ini Album")
+            expect(s.year).to_be(2020)
+        end)
+
+        it("isn't read when song.ini has name and artist", function()
+            local read = chart_meta(FROM_CHART)
+            songs.read_song("x", node({ "song.ini", "notes.chart", "song.ogg" }), meta(VALID), read)
+            expect(#read.calls).to_be(0)
+        end)
+
+        it("uses notes.chart even when notes.mid is the chart played", function()
+            local s = songs.read_song("x", node({ "notes.mid", "notes.chart", "song.ogg" }), meta(VALID), chart_meta(FROM_CHART))
+            expect(s.name).to_be("Chart Name")
+            expect(s.chart).to_be("/songs/x/notes.mid")
+        end)
+
+        it("names notes.chart when it is missing name or artist", function()
+            local _, reason = songs.read_song("x", node({ "notes.chart", "song.ogg" }), meta(VALID), chart_meta({ artist = "A" }))
+            expect(reason).to_be("notes.chart is missing name")
+            _, reason = songs.read_song("x", node({ "notes.chart", "song.ogg" }), meta(VALID), chart_meta({ name = "N" }))
+            expect(reason).to_be("notes.chart is missing artist")
+        end)
+
+        it("still blames song.ini when both lack a name", function()
+            local _, reason = songs.read_song("x", node({ "song.ini", "notes.chart", "song.ogg" }), meta({ artist = "A" }), chart_meta({}))
+            expect(reason).to_be("song.ini is missing name")
+        end)
+
+        it("reports an unreadable notes.chart when there's no song.ini", function()
+            local _, reason = songs.read_song("x", node({ "notes.chart", "song.ogg" }), meta(VALID), function() return nil, "locked" end)
+            expect(reason).to_be("missing song.ini, and could not read notes.chart: locked")
+        end)
+
+        it("ignores an unreadable notes.chart when song.ini exists", function()
+            local _, reason = songs.read_song("x", node({ "song.ini", "notes.chart", "song.ogg" }), meta({ name = "N" }),
+                function() return nil, "locked" end)
+            expect(reason).to_be("song.ini is missing artist")
+        end)
+
+        it("reads the real file by default", function()
+            local s = songs.read_song("Chart Only", {
+                __files = {
+                    { __name = "notes.chart", __absolute_path = "tests/fixtures/Songs/Chart Only/notes.chart" },
+                    { __name = "song.ogg", __absolute_path = "tests/fixtures/Songs/Chart Only/song.ogg" },
+                },
+            })
+            expect(s.name).to_be("Chart Riff")
+            expect(s.artist).to_be("The Fixtures")
+            expect(s.year).to_be(2026)
+            expect(s.genre).to_be("rock")
+            expect(s.preview_start_ms).to_be(0)
+        end)
+
+        it("passes on a missing file", function()
+            local m, err = songs.read_chart_metadata("tests/fixtures/does-not-exist.chart")
+            expect(m).to_be_nil()
+            expect(err).to_contain("does-not-exist")
+        end)
+    end)
+
+    describe("chart options", function()
+        local function options(fields)
+            local f = { name = "N", artist = "A" }
+            for k, v in pairs(fields) do f[k] = v end
+            return songs.read_song("x", node({ "song.ini", "notes.mid", "song.ogg" }), meta(f)).chart_options
+        end
+
+        it("are unset by default", function()
+            expect(options({})).to_equal({})
+        end)
+
+        it("reads song.ini's chart settings", function()
+            expect(options({
+                hopo_frequency = "170", eighthnote_hopo = "1", sustain_cutoff_threshold = "64",
+                pro_drums = "True", five_lane_drums = "False",
+            })).to_equal({
+                hopo_frequency = 170, eighthnote_hopo = true, sustain_cutoff_threshold = 64,
+                pro_drums = true, five_lane_drums = false,
+            })
+        end)
+
+        it("treats 0, -1 and junk tick values as unset", function()
+            expect(options({ hopo_frequency = "0", sustain_cutoff_threshold = "-1" })).to_equal({})
+            expect(options({ hopo_frequency = "fast" })).to_equal({})
+        end)
+
+        it("accepts the usual spellings of true and false", function()
+            for _, yes in ipairs({ "true", "TRUE", "1", "yes", "on" }) do expect(options({ pro_drums = yes }).pro_drums).to_be(true) end
+            for _, no in ipairs({ "false", "0", "no", "off", "maybe" }) do expect(options({ pro_drums = no }).pro_drums).to_be(false) end
+            expect(options({ pro_drums = "" }).pro_drums).to_be_nil()
+        end)
+
+        it("reads delay as the audio offset", function()
+            local s = songs.read_song("x", node({ "song.ini", "notes.mid", "song.ogg" }), meta({ name = "N", artist = "A", delay = "-150" }))
+            expect(s.delay_ms).to_be(-150)
+        end)
+    end)
+
     it("prefers 'charter' over 'frets'", function()
         local s = songs.read_song("x", node({ "song.ini", "notes.mid", "song.ogg" }), meta({ name = "N", artist = "A", charter = "C", frets = "F" }))
         expect(s.charter).to_be("C")
@@ -237,5 +354,91 @@ describe("songs.scan", function()
         expect(found[1].name).to_be("Test Riff")
         expect(found[1].difficulty.guitar).to_be(4)
         expect(#problems).to_be(2)
+    end)
+end)
+
+describe("songs.load_chart", function()
+    local songs
+    before_each(function() songs = require("roadie.songs") end)
+
+    local CHART = "[ExpertSingle]\n{\n0 = N 0 0\n}\n"
+
+    local function reader(data) return spy(function() return data end) end
+
+    it("parses notes.chart as .chart", function()
+        local read = reader(CHART)
+        local c = assert(songs.load_chart({ chart = "/s/x/notes.chart", chart_options = {} }, read))
+        expect(read.calls[1][1]).to_be("/s/x/notes.chart")
+        expect(c.format).to_be("chart")
+        expect(#c.tracks.guitar.expert.notes).to_be(1)
+    end)
+
+    it("parses anything else as MIDI", function()
+        local data = require("lib.midi_writer").file({ { { 0, "name", "PART BASS" }, { 0, "note", 96, 0 } } })
+        local c = assert(songs.load_chart({ chart = "/s/x/notes.mid", chart_options = {} }, reader(data)))
+        expect(c.format).to_be("mid")
+        expect(#c.tracks.bass.expert.notes).to_be(1)
+    end)
+
+    it("passes the song's chart options to the parser", function()
+        local text = "[ExpertSingle]\n{\n0 = N 0 0\n96 = N 1 0\n}\n"
+        local plain = songs.load_chart({ chart = "a.chart", chart_options = {} }, reader(text))
+        local eighth = songs.load_chart({ chart = "a.chart", chart_options = { eighthnote_hopo = true } }, reader(text))
+        expect(plain.tracks.guitar.expert.notes[2].type).to_be("strum")
+        expect(eighth.tracks.guitar.expert.notes[2].type).to_be("hopo")
+    end)
+
+    it("uses song.ini's delay over the chart's Offset", function()
+        local text = "[Song]\n{\nOffset = 1\n}\n" .. CHART
+        expect(songs.load_chart({ chart = "a.chart", chart_options = {} }, reader(text)).offset_ms).to_be(1000)
+        expect(songs.load_chart({ chart = "a.chart", chart_options = {}, delay_ms = 20 }, reader(text)).offset_ms).to_be(20)
+    end)
+
+    it("reports a file it can't read", function()
+        local c, err = songs.load_chart({ chart = "/nope/notes.chart" }, function() return nil, "gone" end)
+        expect(c).to_be_nil()
+        expect(err).to_be("could not read /nope/notes.chart: gone")
+    end)
+
+    it("reports a file it can't parse", function()
+        local c, err = songs.load_chart({ chart = "/s/notes.mid" }, reader("not midi"))
+        expect(c).to_be_nil()
+        expect(err).to_be("could not parse /s/notes.mid: not a MIDI file")
+    end)
+
+    it("reports a chart with no notes", function()
+        local c, err = songs.load_chart({ chart = "/s/notes.chart" }, reader("[Song]\n{\n}\n"))
+        expect(c).to_be_nil()
+        expect(err).to_be("chart has no notes: /s/notes.chart")
+    end)
+
+    it("loads every checked-in fixture song from disk", function()
+        local P = "tests/fixtures/Songs/"
+        local function fx(folder, files)
+            local list = {}
+            for _, n in ipairs(files) do list[#list + 1] = { __name = n, __absolute_path = P .. folder .. "/" .. n } end
+            return { __files = list }
+        end
+        local found = songs.scan({
+            ["Good Song"] = fx("Good Song", { "song.ini", "notes.mid", "song.ogg" }),
+            ["Chart Only"] = fx("Chart Only", { "notes.chart", "song.ogg" }),
+        })
+        expect(#found).to_be(2)
+        local by_id = {}
+        for _, s in ipairs(found) do by_id[s.id] = assert(songs.load_chart(s)) end
+
+        local mid = by_id["Good Song"]
+        expect(#mid.tracks.guitar.expert.notes).to_be(6)
+        expect(#mid.tracks.guitar.expert.star_power).to_be(1)
+        expect(#mid.sections).to_be(2)
+
+        local chart = by_id["Chart Only"]
+        expect(chart.metadata.name).to_be("Chart Riff")
+        local types = {}
+        for _, n in ipairs(chart.tracks.guitar.expert.notes) do types[#types + 1] = n.type end
+        expect(types).to_equal({ "strum", "strum", "hopo", "strum", "strum", "strum", "hopo" })
+        expect(chart.tracks.drums.expert.pro).to_be(true)
+        expect(chart.tempos[2].time).to_be_close(2.0)
+        expect(chart.tracks.guitar.expert.notes[7].time).to_be_close(2 + 192 / 192 * 60 / 140)
     end)
 end)

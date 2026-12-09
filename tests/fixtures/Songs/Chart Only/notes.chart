@@ -1,0 +1,50 @@
+[Song]
+{
+  Name = "Chart Riff"
+  Artist = "The Fixtures"
+  Charter = "Roadie"
+  Album = "Unit Tests"
+  Year = ", 2026"
+  Offset = 0
+  Resolution = 192
+  Player2 = bass
+  Difficulty = 0
+  PreviewStart = 0
+  PreviewEnd = 0
+  Genre = "rock"
+  MediaType = "cd"
+  MusicStream = "song.ogg"
+}
+[SyncTrack]
+{
+  0 = TS 4
+  0 = B 120000
+  768 = B 140000
+}
+[Events]
+{
+  0 = E "section Intro"
+  768 = E "section Verse"
+}
+[ExpertSingle]
+{
+  0 = N 0 0
+  0 = S 2 768
+  192 = N 1 0
+  240 = N 2 0
+  384 = N 0 0
+  384 = N 1 0
+  576 = N 4 192
+  768 = N 7 0
+  960 = N 3 0
+  960 = N 5 0
+}
+[ExpertDrums]
+{
+  0 = N 0 0
+  0 = N 2 0
+  0 = N 66 0
+  192 = N 1 0
+  384 = N 0 0
+  384 = N 3 0
+}
