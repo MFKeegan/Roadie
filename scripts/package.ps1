@@ -20,6 +20,13 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+
+if ($PSVersionTable.PSVersion.Major -lt 6) {
+    $env:PSModulePath = @(
+        (Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'WindowsPowerShell\Modules'),
+        [Environment]::GetEnvironmentVariable('PSModulePath', 'Machine')
+    ) -join ';'
+}
 $ProgressPreference = 'SilentlyContinue' # Invoke-WebRequest is very slow with the progress bar on 5.1
 
 # --- Pinned UE4SS release ----------------------------------------------------

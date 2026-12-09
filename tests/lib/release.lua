@@ -7,7 +7,10 @@ local M = {}
 M.NULL = fs.windows and "nul" or "/dev/null"
 
 function M.powershell()
-    if fs.windows then return "powershell -NoProfile -ExecutionPolicy Bypass" end
+    -- Clear PSModulePath first: when the tests run from PowerShell 7 (as in CI),
+    -- Windows PowerShell 5.1 inherits pwsh's module folders and can't load
+    -- built-in cmdlets like Get-FileHash. Unset, 5.1 uses its own defaults.
+    if fs.windows then return 'set "PSModulePath=" && powershell -NoProfile -ExecutionPolicy Bypass' end
     if fs.run("command -v pwsh >/dev/null 2>&1") then return "pwsh -NoProfile" end
     return nil
 end

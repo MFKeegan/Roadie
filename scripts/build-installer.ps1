@@ -18,6 +18,12 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+if ($PSVersionTable.PSVersion.Major -lt 6) {
+    $env:PSModulePath = @(
+        (Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'WindowsPowerShell\Modules'),
+        [Environment]::GetEnvironmentVariable('PSModulePath', 'Machine')
+    ) -join ';'
+}
 $root = Split-Path $PSScriptRoot -Parent
 $dist = if ($OutDir) { $OutDir } else { Join-Path $root 'dist' }
 [void][IO.Directory]::CreateDirectory($dist)

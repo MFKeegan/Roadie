@@ -172,12 +172,14 @@ local function run_tests(suite, filter, verbose, setup_error)
             end
         end
     end
-    for _, child in ipairs(suite.children) do run_suite(child, filter, verbose) end
+    for _, child in ipairs(suite.children) do run_suite(child, filter, verbose, setup_error) end
 end
 
-run_suite = function(suite, filter, verbose)
+-- A before_all failure fails every test in that describe, including nested
+-- ones, with one clear message (instead of running them half set up).
+run_suite = function(suite, filter, verbose, inherited_error)
     if not has_selected(suite, filter) then return end
-    local setup_error
+    local setup_error = inherited_error
     for _, fn in ipairs(suite.befores_all) do
         if not setup_error then
             local ok, err = xpcall(fn, debug.traceback)
