@@ -5,6 +5,9 @@
 -- `__name` and `__absolute_path`.
 
 local ini = require("roadie.ini")
+local chart = require("roadie.chart")
+local midchart = require("roadie.midchart")
+local notes = require("roadie.notes")
 
 local M = {}
 
@@ -29,25 +32,76 @@ local function to_number(v)
     return v and tonumber(v) or nil
 end
 
+local function empty(v) return v == nil or v == "" end
+
+-- nil when unset, otherwise true/false.
+local function to_bool(v)
+    if v == nil or v == "" then return nil end
+    v = tostring(v):lower()
+    return v == "true" or v == "1" or v == "yes" or v == "on"
+end
+
+-- Ticks; song.ini uses -1 and 0 for "default".
+local function to_ticks(v)
+    local n = to_number(v)
+    if n and n > 0 then return n end
+    return nil
+end
+
+function M.read_file(path)
+    local f, err = io.open(path, "rb")
+    if not f then return nil, err end
+    local data = f:read("a")
+    f:close()
+    return data
+end
+
+-- Song details from notes.chart's [Song] section, shaped like song.ini's.
+function M.read_chart_metadata(path)
+    local text, err = M.read_file(path)
+    if not text then return nil, err end
+    local m = chart.read_metadata(text)
+    return {
+        name = m.name, artist = m.artist, album = m.album, genre = m.genre,
+        year = m.year, charter = m.charter, preview_start_time = m.preview_start_ms,
+    }
+end
+
 -- Returns song table, or nil + reason.
-function M.read_song(folder_name, node, parse_ini)
+-- parse_ini and read_chart_metadata can be replaced in tests.
+function M.read_song(folder_name, node, parse_ini, read_chart_metadata)
     parse_ini = parse_ini or ini.parse_file
+    read_chart_metadata = read_chart_metadata or M.read_chart_metadata
     local files = files_by_name(node)
 
-    local ini_path = files["song.ini"]
-    if not ini_path then return nil, "missing song.ini" end
-    local data, err = parse_ini(ini_path)
-    if not data then return nil, "could not read song.ini: " .. tostring(err) end
-    local meta = data.song
-    if not meta then return nil, "song.ini has no [song] section" end
-    if not meta.name or meta.name == "" then return nil, "song.ini is missing name" end
-    if not meta.artist or meta.artist == "" then return nil, "song.ini is missing artist" end
-
-    local chart
-    for _, name in ipairs(M.CHART_FILES) do
-        if files[name] then chart = files[name] break end
+    local ini_path, meta = files["song.ini"], nil
+    if ini_path then
+        local data, err = parse_ini(ini_path)
+        if not data then return nil, "could not read song.ini: " .. tostring(err) end
+        meta = data.song
+        if not meta then return nil, "song.ini has no [song] section" end
     end
-    if not chart then return nil, "missing chart (notes.mid or notes.chart)" end
+
+    -- A folder saved from Moonscraper may keep its details only in notes.chart.
+    local chart_path = files["notes.chart"]
+    if chart_path and (not meta or empty(meta.name) or empty(meta.artist)) then
+        local from_chart, err = read_chart_metadata(chart_path)
+        if not from_chart and not meta then return nil, "missing song.ini, and could not read notes.chart: " .. tostring(err) end
+        meta = meta or {}
+        for k, v in pairs(from_chart or {}) do
+            if empty(meta[k]) then meta[k] = v end
+        end
+    end
+    if not meta then return nil, "missing song.ini" end
+    local source = ini_path and "song.ini" or "notes.chart"
+    if empty(meta.name) then return nil, source .. " is missing name" end
+    if empty(meta.artist) then return nil, source .. " is missing artist" end
+
+    local chart_file
+    for _, name in ipairs(M.CHART_FILES) do
+        if files[name] then chart_file = files[name] break end
+    end
+    if not chart_file then return nil, "missing chart (notes.mid or notes.chart)" end
 
     local audio, count = {}, 0
     for name, path in pairs(files) do
@@ -75,18 +129,40 @@ function M.read_song(folder_name, node, parse_ini)
             drums = to_number(meta.diff_drums),
             vocals = to_number(meta.diff_vocals),
         },
-        chart = chart,
+        chart = chart_file,
         audio = audio,
+        delay_ms = to_number(meta.delay),
+        chart_options = {
+            hopo_frequency = to_ticks(meta.hopo_frequency),
+            eighthnote_hopo = to_bool(meta.eighthnote_hopo),
+            sustain_cutoff_threshold = to_ticks(meta.sustain_cutoff_threshold),
+            pro_drums = to_bool(meta.pro_drums),
+            five_lane_drums = to_bool(meta.five_lane_drums),
+        },
     }
 end
 
+-- Reads and parses a song's chart (song.chart from read_song). Returns the
+-- parsed chart (see docs/song-format.md), or nil + reason.
+function M.load_chart(song, read_file)
+    read_file = read_file or M.read_file
+    local data, err = read_file(song.chart)
+    if not data then return nil, "could not read " .. song.chart .. ": " .. tostring(err) end
+    local parse = song.chart:lower():match("%.chart$") and chart.parse or midchart.parse
+    local parsed, perr = parse(data, song.chart_options)
+    if not parsed then return nil, "could not parse " .. song.chart .. ": " .. perr end
+    if not notes.has_notes(parsed.tracks) then return nil, "chart has no notes: " .. song.chart end
+    if song.delay_ms then parsed.offset_ms = song.delay_ms end
+    return parsed
+end
+
 -- Returns (songs, problems), each sorted for stable output.
-function M.scan(root, parse_ini)
+function M.scan(root, parse_ini, read_chart_metadata)
     local found, problems = {}, {}
     for name, node in pairs(root) do
         if type(node) == "table" and name:sub(1, 2) ~= "__" then
             -- one bad folder must never break the whole scan
-            local ok, song, reason = pcall(M.read_song, name, node, parse_ini)
+            local ok, song, reason = pcall(M.read_song, name, node, parse_ini, read_chart_metadata)
             if not ok then song, reason = nil, "unexpected error: " .. tostring(song) end
             if song then
                 found[#found + 1] = song

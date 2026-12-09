@@ -91,6 +91,11 @@ function T.expect(actual)
         local ok = actual < n
         if not ok then fail("expected " .. show(actual) .. " < " .. show(n)) end
     end
+    function e.to_be_close(expected, tolerance)
+        tolerance = tolerance or 1e-9
+        local ok = type(actual) == "number" and math.abs(actual - expected) <= tolerance
+        if not ok then fail("expected " .. show(expected) .. " (+/- " .. tolerance .. "), got " .. show(actual)) end
+    end
     function e.to_error(pattern)
         local ok, err = pcall(actual)
         if ok then fail("expected an error") end

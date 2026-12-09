@@ -10,7 +10,7 @@ Put each song in its own folder inside `ue4ss/Mods/Roadie/Songs/`:
 ```
 Songs/
   My Band - My Song/
-    song.ini
+    song.ini           (optional with notes.chart)
     notes.chart        (or notes.mid)
     song.ogg           (full mix, or backing track when stems are present)
     guitar.ogg         (optional stems)
@@ -26,7 +26,7 @@ For online play (planned), songs will likely be matched by their chart contents 
 
 ## song.ini
 
-Required. It holds the song's details:
+Holds the song's details. It's required with `notes.mid`. With `notes.chart` it's optional: Roadie reads the details from the chart's `[Song]` section instead, which is what Moonscraper saves. When both have a value, `song.ini` wins.
 
 ```ini
 [song]
@@ -46,19 +46,43 @@ diff_vocals = 1
 
 | Key | Required | Notes |
 |---|---|---|
-| `name` | yes | Song title |
-| `artist` | yes | |
+| `name` | yes* | Song title |
+| `artist` | yes* | |
 | `album`, `genre`, `year` | no | |
 | `charter` | no | `frets` is accepted too |
 | `song_length` | no | Milliseconds |
 | `preview_start_time` | no | Milliseconds |
 | `diff_<instrument>` | no | Difficulty rating per instrument |
+| `delay` | no | Audio offset in milliseconds; replaces the chart's `Offset` |
+| `hopo_frequency` | no | Natural HOPO distance in ticks |
+| `eighthnote_hopo` | no | `True`: natural HOPOs up to an eighth note apart |
+| `sustain_cutoff_threshold` | no | Sustains this many ticks or shorter become plain notes |
+| `pro_drums` | no | `True`/`False`: treat drums as pro (cymbals) or not |
+| `five_lane_drums` | no | `True`/`False`: 5-lane drums |
 
-A folder saved straight from Moonscraper may have only `notes.chart` (which stores the song's details itself) and no `song.ini`. Roadie skips those for now and says why in the log. Reading the details from `notes.chart` instead is planned.
+\* From `song.ini` or, failing that, `notes.chart`.
 
 ## Chart
 
-`notes.chart` (Moonscraper's own format) or `notes.mid`. If both exist, `notes.mid` is used.
+`notes.chart` (Moonscraper's own format) or `notes.mid` (Rock Band / Clone Hero layout). If both exist, `notes.mid` is used.
+
+Roadie reads charts the way Clone Hero and Moonscraper do:
+
+| | `notes.chart` | `notes.mid` |
+|---|---|---|
+| Guitar, co-op guitar, bass, rhythm, keys (5-fret) | yes | yes |
+| 6-fret guitar and bass | yes | yes |
+| Drums: 4-lane, pro (cymbals), 5-lane, double kick, accents and ghosts | yes | yes |
+| Easy, Medium, Hard, Expert | yes | yes |
+| HOPOs (natural and forced), taps, open notes, sustains | yes | yes (opens via `ENHANCED_OPENS` or Phase Shift sysex) |
+| Star power, solos, drum fills and rolls | yes | yes |
+| Tempo and time signature changes | yes | yes |
+| Sections | yes | yes |
+| Vocals | lyrics and phrases | lyrics, pitches and phrases |
+
+Natural HOPOs: a single note within 65/192 of a beat (`.chart`) or 170/480 of a beat (`.mid`) after a different note. On `.mid`, sustains shorter than a third of a beat are dropped, as in Clone Hero. `song.ini` can change all three (see above).
+
+How these map onto Stage Tour's own instruments and difficulties will be worked out once the game is out. Parts Stage Tour doesn't have will be skipped.
 
 ## Audio
 

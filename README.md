@@ -49,7 +49,7 @@ To uninstall, delete `ue4ss\Mods\Roadie`. If you used the main download and have
 
 ## Song format
 
-Roadie loads Moonscraper song folders: a `notes.chart` (or `notes.mid`), the audio files, and a `song.ini` with the song's name and artist. Song folders shared online usually already have all three. See [song format](docs/song-format.md) for the details.
+Roadie loads Moonscraper song folders: a `notes.chart` (or `notes.mid`) and the audio files, plus a `song.ini` with the song's name and artist (optional with `notes.chart`, which can hold them itself). Song folders shared online usually already have everything. See [song format](docs/song-format.md) for the details.
 
 ## Your songs, your responsibility
 
