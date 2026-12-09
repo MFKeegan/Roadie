@@ -8,8 +8,9 @@ Roadie is a [UE4SS](https://github.com/UE4SS-RE/RE-UE4SS) Lua mod. Stage Tour ap
 mod/Roadie/            the mod as it's installed (ue4ss/Mods/Roadie/)
   enabled.txt          tells UE4SS to load it
   Scripts/main.lua     entry point
-  Scripts/roadie/      modules (song scanning, chart parsing, game hooks)
+  Scripts/roadie/      modules (settings, song scanning, chart parsing, game hooks)
   Songs/               where players put songs
+  settings.ini         the player's own song folders; written by Roadie, not in the repo or releases
 installer/Roadie.iss   Windows installer (Inno Setup)
 tests/                 unit, fuzz and e2e tests, the test framework and the fake UE4SS
 scripts/package.ps1    builds the release zips
@@ -131,7 +132,7 @@ Push a tag like `v0.1.0`. CI runs the tests, builds the release with `scripts/pa
 
 - finds Stage Tour through Steam (including secondary libraries) or Epic, and installs into the folder with the game's `-Win64-Shipping.exe`
 - installs UE4SS only if it isn't already there, and refuses to overwrite another tool's `dwmapi.dll`
-- keeps players' songs and `config.lua` edits on upgrade; uninstalling never deletes songs
+- keeps players' songs, `settings.ini` and `config.lua` edits on upgrade; uninstalling never deletes songs
 - is unsigned for now, so Windows SmartScreen will warn about it
 
 It isn't attached to GitHub releases yet.

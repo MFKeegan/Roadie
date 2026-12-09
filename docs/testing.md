@@ -22,7 +22,7 @@ Lint: `luarocks install argparse`, then `luarocks install luacheck --deps-mode=n
 | Layer | Folder | What it covers | Speed |
 |---|---|---|---|
 | Unit | `tests/unit` | Each module on its own: ini parser, song validation, chart parsing (`.chart`, MIDI reader, `.mid`, timing), the same song in both formats parsing the same, folder lookup, logging, hooks, `main.lua` | < 1 s |
-| Fuzz | `tests/fuzz` | Random, generated and mutated input must never crash the ini, `.chart` or MIDI parsers or the scanner, and must give well-formed results; generated INI files must round-trip | ~2 s |
+| Fuzz | `tests/fuzz` | Random, generated and mutated input must never crash the ini, `settings.ini`, `.chart` or MIDI parsers or the scanner, and must give well-formed results; generated INI and settings files must round-trip | ~2 s |
 | E2E (simulated) | `tests/e2e` | The mod installed in a fake game folder and loaded through a fake UE4SS; both release zips built, extracted and booted; bad UE4SS downloads rejected; the installer run silently against fake game installs (Windows) | ~1 min |
 | In-game | not automated yet | The real game with real UE4SS | manual |
 
@@ -38,6 +38,8 @@ lua scripts/inspect-songs.lua "<one song folder>" --notes                       
 ```
 
 It prints what Roadie reads from each song (instruments, note counts, HOPOs, taps, star power, tempo changes, sections) and why any were skipped. Before launch, the parsers were run over a Clone Hero library of 1,429 charts (1,093 `.chart`, 304 `.mid`): every one that could be opened parsed, including a UTF-16 chart and a 12.8 MB, 572,000-note medley (about 5 seconds). The 32 that couldn't be opened all have non-ASCII characters in their path, which plain Lua `io.open` can't open on Windows; see the in-game checklist.
+
+The same library added as a player song folder (`settings.ini`) scans in about a second: 1,396 songs found inside nested packs, including 107 with UTF-16 `song.ini` files. The only folders skipped are the same 32 non-ASCII paths. Switching `dir` to the ANSI code page (`chcp 1252`) didn't help, because `dir`'s output through `io.popen` stays in the OEM code page.
 
 ### The fake UE4SS (`tests/lib/fake_ue4ss.lua`)
 

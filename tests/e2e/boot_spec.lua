@@ -175,6 +175,29 @@ if require("lib.fs").windows then
             expect(host:errors()).to_equal({})
         end)
 
+        it("keeps folders added and removed in the settings menu across a restart", function()
+            add_song(fs.join(library, "Menu Song"))
+            local roadie = host:require_from("Roadie", "roadie.app").new()
+            roadie:rescan()
+            local menu = host:require_from("Roadie", "roadie.settings_menu").new(roadie)
+
+            local added = menu:add_folder('"' .. library .. '\\"')
+            expect(added.ok).to_be(true)
+            expect(fs.read(fs.join(host:mod_dir("Roadie"), "settings.ini"))).to_contain("1 = " .. library)
+            expect(menu:rescan().songs).to_be(1)
+
+            -- restart the game
+            host:load_mod("Roadie")
+            expect(host:errors()).to_equal({})
+            expect(host:log_text()).to_contain("Found 1 custom song(s) in " .. library)
+
+            expect(menu:remove_folder(added.folder.id).ok).to_be(true)
+            host:clear_log()
+            host:load_mod("Roadie")
+            expect(host:log_text()).not_to_contain(library)
+            expect(host:log_text()).to_contain("Found 0 custom song(s)")
+        end)
+
         it("picks up a folder added to settings.ini after F7", function()
             add_song(fs.join(library, "Later"))
             host:load_mod("Roadie")

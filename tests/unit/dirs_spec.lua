@@ -106,6 +106,18 @@ describe("dirs.tree", function()
         expect(root["Song's B"].__files[1].__absolute_path).to_be(fs.join(dir, "Song's B", "notes.chart"))
     end)
 
+    -- The folder's own path goes on a cmd command line, so characters cmd
+    -- treats specially must survive quoting.
+    it("lists folders whose names have characters cmd treats specially", function()
+        for _, name in ipairs({ "Rock & Roll (Live)", "^caret! 100% [x] {y} ;,=", "%ROADIE_SURELY_UNDEFINED% x", "it's" }) do
+            local root = fs.join(dir, name)
+            fs.write(fs.join(root, "Song", "song.ini"), "")
+            local tree, err = dirs.tree(root)
+            expect(err).to_be_nil()
+            expect(tree.Song.__files[1].__absolute_path).to_be(fs.join(root, "Song", "song.ini"))
+        end
+    end)
+
     it("reports a folder that doesn't exist", function()
         local root, err = dirs.tree(fs.join(dir, "missing"))
         expect(root).to_be_nil()
@@ -116,6 +128,40 @@ describe("dirs.tree", function()
         local root, err = dirs.tree(dir, function() return nil, "no shell" end)
         expect(root).to_be_nil()
         expect(err).to_be("no shell")
+    end)
+end)
+
+describe("dirs.expanding_variable", function()
+    local dirs
+    before_each(function() dirs = require("roadie.dirs") end)
+    local env = { PATH = "x", OS = "x" }
+    local function getenv(name) return env[name] end
+
+    it("finds %NAME% when NAME is a set variable", function()
+        expect(dirs.expanding_variable("D:\\%PATH% songs", getenv)).to_be("PATH")
+        expect(dirs.expanding_variable("D:\\100% %OS%", getenv)).to_be("OS")
+    end)
+
+    it("ignores unset names, lone % signs and %%", function()
+        expect(dirs.expanding_variable("D:\\%NOPE% 100%", getenv)).to_be_nil()
+        expect(dirs.expanding_variable("D:\\100%%", getenv)).to_be_nil()
+        expect(dirs.expanding_variable("D:\\Songs", getenv)).to_be_nil()
+    end)
+
+    it("uses the real environment by default", function()
+        expect(dirs.expanding_variable("%PATH%")).to_be("PATH")
+    end)
+
+    it("makes tree refuse the folder on Windows without running anything", function()
+        local was = dirs.windows
+        dirs.windows = true
+        local capture = spy(function() return "" end)
+        local tree, err = dirs.tree("D:\\%PATH%", capture)
+        dirs.windows = was
+        expect(tree).to_be_nil()
+        expect(err).to_contain("%PATH%")
+        expect(err).to_contain("rename the folder")
+        expect(capture.call_count()).to_be(0)
     end)
 end)
 

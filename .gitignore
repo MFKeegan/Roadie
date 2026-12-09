@@ -1,5 +1,8 @@
 /rea/
 
+# build output: release zips, installer, staging and the UE4SS download cache
+/dist/
+
 # game files and extracted game data
 *.pak
 *.utoc

@@ -184,6 +184,32 @@ describe("app", function()
         expect(out()).to_contain("Artist - S [1:S]")
     end)
 
+    it("lists and scans a 1,000-song player folder in packs quickly", function()
+        local dirs = require("roadie.dirs")
+        local lines_d, lines_f = { "?D" }, { "?F" }
+        for p = 1, 50 do
+            local pack = string.format("D:\\Lib\\Pack %02d", p)
+            lines_d[#lines_d + 1] = pack
+            for n = 1, 20 do
+                local song_dir = string.format("%s\\Artist %02d - Song %02d", pack, p, n)
+                lines_d[#lines_d + 1] = song_dir
+                for _, f in ipairs({ "song.ini", "notes.chart", "song.ogg", "album.png" }) do
+                    lines_f[#lines_f + 1] = song_dir .. "\\" .. f
+                end
+            end
+        end
+        local listing = table.concat(lines_d, "\r\n") .. "\r\n" .. table.concat(lines_f, "\r\n") .. "\r\n"
+        local f = fake({ settings = "[folders]\n1 = D:\\Lib\n" })
+        f.list_dir = function(path) return dirs.parse_listing(path, listing, "\\") end
+        local a = app.new(f)
+        local start = os.clock()
+        a:rescan()
+        local elapsed = os.clock() - start
+        expect(#a.songs).to_be(1000)
+        expect(a.songs[1].id).to_be("1:Pack 01/Artist 01 - Song 01")
+        expect(elapsed).to_be_less_than(1)
+    end)
+
     it("uses the real folder access by default", function()
         local a = app.new()
         expect(a.deps).to_equal({})

@@ -85,9 +85,28 @@ function M.capture(cmd)
     return out
 end
 
+-- cmd replaces %NAME% with an environment variable's value even inside
+-- quotes, and there's no reliable way to escape it on a command line.
+-- Returns the first such NAME in the path, if any. Any two '%' can pair up,
+-- since cmd leaves an unknown %NAME% alone and reads on from its second '%'.
+function M.expanding_variable(path, getenv)
+    getenv = getenv or os.getenv
+    local marks = {}
+    for i in path:gmatch("()%%") do marks[#marks + 1] = i end
+    for a = 1, #marks - 1 do
+        local name = path:sub(marks[a] + 1, marks[a + 1] - 1)
+        if name ~= "" and getenv(name) then return name end
+    end
+    return nil
+end
+
 -- Returns the folder's tree, or nil + reason. `capture` can be replaced in tests.
 function M.tree(path, capture)
     capture = capture or M.capture
+    local var = M.windows and M.expanding_variable(path) or nil
+    if var then
+        return nil, "Windows reads %" .. var .. "% in this path as a setting; rename the folder to remove the % signs"
+    end
     local out, err = capture(M.command(path, M.windows))
     if not out then return nil, err end
     return M.parse_listing(path, out, M.windows and "\\" or "/")

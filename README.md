@@ -40,9 +40,9 @@ Each release has two downloads:
 2. Find the game's folder: in Steam, right-click Stage Tour → **Manage** → **Browse local files**.
 3. Open the game's project folder, then `Binaries\Win64` (the folder with the game's `-Win64-Shipping.exe`).
 4. Extract the zip there, so that `ue4ss` ends up next to the `.exe`.
-5. Put your songs in `ue4ss\Mods\Roadie\Songs` and start the game. Songs you already have elsewhere, like your Clone Hero `Songs` folder, can stay there: add the folder in the game's **Roadie Settings** menu (see [your own song folders](docs/song-format.md#your-own-song-folders)).
+5. Put your songs in `ue4ss\Mods\Roadie\Songs` and start the game. Songs you already have elsewhere, like your Clone Hero `Songs` folder, can stay there: list the folder in `ue4ss\Mods\Roadie\settings.ini` (see [your own song folders](docs/song-format.md#your-own-song-folders)). Once the game is out, a **Roadie Settings** menu in the game will do this for you.
 
-To uninstall, delete `ue4ss\Mods\Roadie`. If you used the main download and have no other UE4SS mods, delete `dwmapi.dll` and the `ue4ss` folder too.
+To uninstall, delete `ue4ss\Mods\Roadie`. That also deletes any songs in its `Songs` folder; song folders elsewhere that you added in `settings.ini` aren't touched. If you used the main download and have no other UE4SS mods, delete `dwmapi.dll` and the `ue4ss` folder too.
 
 > [!TIP]
 > UE4SS loads through a `dwmapi.dll` file next to the game's exe. Some antivirus programs flag this kind of file even though it's harmless. If yours deletes it, add an exception for the game folder.

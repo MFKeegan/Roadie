@@ -34,7 +34,7 @@ Songs can also stay where they already are, such as your Clone Hero `Songs` fold
 2 = E:\More Songs
 ```
 
-Use full paths. Each number is the folder's ID; keep it the same when you change a path. A folder can't be inside another one on the list, or inside Roadie's own `Songs` folder, since its songs would show up twice. Roadie's own `Songs` folder is always scanned. Upgrading Roadie never replaces `settings.ini`.
+Songs in these folders follow the same rules as in `Songs`, including song packs in subfolders. Use full paths. Each number is the folder's ID; keep it the same when you change a path. A folder can't be inside another one on the list, or inside Roadie's own `Songs` folder, since its songs would show up twice. Roadie's own `Songs` folder is always scanned. Upgrading Roadie never replaces `settings.ini`. A folder whose path has a Windows setting name between `%` signs (like `%PATH%`) can't be scanned; rename it to remove the `%` signs.
 
 For online play (planned), songs will likely be matched by their chart contents rather than folder names, so two players' copies of the same song match even if their folders are named differently.
 

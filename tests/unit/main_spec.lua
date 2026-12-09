@@ -46,6 +46,25 @@ describe("main.lua", function()
         expect(out()).to_contain("The Fixtures - Test Riff [Good]")
     end)
 
+    it("gives the game hooks the song list, a rescan and the settings menu", function()
+        local ctx
+        package.loaded["roadie.hooks"] = { install = function(c) ctx = c end }
+        songs_node.Good = { __files = {
+            { __name = "song.ini", __absolute_path = "tests/fixtures/Songs/Good Song/song.ini" },
+            { __name = "notes.mid", __absolute_path = "x" },
+            { __name = "song.ogg", __absolute_path = "y" },
+        } }
+        load()
+        expect(ctx.config).to_be(require("roadie.config"))
+        expect(#ctx.state.songs).to_be(1)
+        expect(ctx.menu.app).to_be(ctx.state)
+        expect(ctx.menu:folders()[1].builtin).to_be(true)
+        songs_node.Good = nil
+        ctx.rescan()
+        expect(#ctx.state.songs).to_be(0)
+        expect(ctx.menu:rescan().ok).to_be(true)
+    end)
+
     it("rescans when the key is pressed", function()
         load()
         songs_node.Broken = { __files = { { __name = "song.ogg", __absolute_path = "z" } } }
