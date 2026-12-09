@@ -1,0 +1,35 @@
+-- Game integration. Everything here depends on Stage Tour's internals,
+-- which are not known until the game is out. See docs/development.md.
+
+local log = require("roadie.log")
+
+local M = {}
+
+function M.install(ctx)
+    -- Rescan the songs folder in-game.
+    local key = Key[ctx.config.rescan_key]
+    if key then
+        RegisterKeyBind(key, function()
+            ExecuteInGameThread(function() ctx.rescan() end)
+        end)
+    else
+        log.warn("Unknown rescan_key '%s'", tostring(ctx.config.rescan_key))
+    end
+
+    -- TODO(launch): add custom songs to the game's song list.
+    -- Find the function that builds the song list (UE4SS Live View, FModel),
+    -- then hook it, for example:
+    --
+    --   RegisterHook("/Script/<Module>.<Class>:<Function>", function(self, ...)
+    --       for _, song in ipairs(ctx.state.songs) do
+    --           -- create/append an entry the game understands
+    --       end
+    --   end)
+
+    -- TODO(launch): when a custom song is selected, load its chart and audio
+    -- from song.chart / song.audio instead of the game's packaged assets.
+
+    log.info("Hooks installed (song list integration not implemented yet)")
+end
+
+return M

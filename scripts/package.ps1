@@ -1,0 +1,34 @@
+<#
+  Builds dist/Roadie-<version>.zip. Its contents extract into the game's
+  <Project>\Binaries\Win64\ folder (next to the UE4SS dwmapi.dll).
+
+    pwsh scripts/package.ps1 -Version 0.1.0
+#>
+param([string]$Version = "0.0.0-dev")
+
+$ErrorActionPreference = 'Stop'
+$root = Split-Path $PSScriptRoot -Parent
+$dist = Join-Path $root 'dist'
+$stage = Join-Path $dist 'stage'
+$modOut = Join-Path $stage 'ue4ss/Mods/Roadie'
+
+Remove-Item $stage -Recurse -Force -ErrorAction SilentlyContinue
+New-Item -ItemType Directory -Force $modOut | Out-Null
+Copy-Item (Join-Path $root 'mod/Roadie/*') $modOut -Recurse
+[IO.File]::WriteAllText((Join-Path $modOut 'Scripts/roadie/version.lua'), "return `"$Version`"`n", [Text.UTF8Encoding]::new($false))
+Copy-Item (Join-Path $root 'LICENSE') (Join-Path $modOut 'LICENSE.txt')
+
+$zip = Join-Path $dist "Roadie-$Version.zip"
+Remove-Item $zip -ErrorAction SilentlyContinue
+# Add entries by hand so paths use forward slashes (the zip spec) on Windows PowerShell 5.1 too
+Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+$archive = [IO.Compression.ZipFile]::Open($zip, 'Create')
+try {
+    $stageFull = (Resolve-Path $stage).Path.TrimEnd('\', '/')
+    foreach ($f in Get-ChildItem $stage -Recurse -File) {
+        $entry = $f.FullName.Substring($stageFull.Length + 1) -replace '\\', '/'
+        [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $f.FullName, $entry)
+    }
+} finally { $archive.Dispose() }
+Remove-Item $stage -Recurse -Force
+Write-Host "Built $zip"
