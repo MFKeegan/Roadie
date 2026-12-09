@@ -10,8 +10,9 @@ mod/Roadie/            the mod as it's installed (ue4ss/Mods/Roadie/)
   Scripts/main.lua     entry point
   Scripts/roadie/      modules (song scanning, ini parsing, game hooks)
   Songs/               where players put songs
-tests/                 plain Lua tests and fixtures
+tests/                 unit, fuzz and e2e tests, the test framework and the fake UE4SS
 scripts/package.ps1    builds the release zip
+scripts/test.ps1       runs the tests (scripts/lint.lua runs luacheck)
 docs/                  song format and these notes
 ```
 
@@ -31,13 +32,13 @@ Test offline. Don't use modded songs online or on leaderboards.
 
 ## Tests
 
-The song scanner and ini parser run in plain Lua 5.4 without the game:
+Unit, fuzz and simulated end-to-end tests run in plain Lua 5.4 without the game:
 
-```
-lua tests/run.lua
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/test.ps1
 ```
 
-CI runs them on every push and pull request.
+See [testing.md](testing.md) for the layers, the fake UE4SS runtime, coverage, lint and the in-game checklist. CI runs everything on every push and pull request.
 
 ## Releasing
 

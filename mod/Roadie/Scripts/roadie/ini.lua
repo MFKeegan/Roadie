@@ -13,13 +13,14 @@ function M.parse(text)
     text = text:gsub("^\239\187\191", "") -- strip UTF-8 BOM
     for line in (text .. "\n"):gmatch("([^\r\n]*)\r?\n") do
         line = trim(line)
-        if line == "" or line:sub(1, 1) == ";" or line:sub(1, 1) == "#" then
-            -- skip blank lines and comments
-        else
+        local first = line:sub(1, 1)
+        -- skip blank lines and ; or # comments
+        if line ~= "" and first ~= ";" and first ~= "#" then
             local name = line:match("^%[(.-)%]$")
             if name then
                 section = trim(name):lower()
-                result[section] = result[section] or {}
+                -- a loose "song=" line earlier may have stored a string here
+                if type(result[section]) ~= "table" then result[section] = {} end
             else
                 local key, value = line:match("^([^=]+)=(.*)$")
                 if key then

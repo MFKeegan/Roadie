@@ -4,11 +4,14 @@
 
     pwsh scripts/package.ps1 -Version 0.1.0
 #>
-param([string]$Version = "0.0.0-dev")
+param(
+    [string]$Version = "0.0.0-dev",
+    [string]$OutDir
+)
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
-$dist = Join-Path $root 'dist'
+$dist = if ($OutDir) { $OutDir } else { Join-Path $root 'dist' }
 $stage = Join-Path $dist 'stage'
 $modOut = Join-Path $stage 'ue4ss/Mods/Roadie'
 

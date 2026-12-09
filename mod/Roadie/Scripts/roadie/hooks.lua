@@ -7,7 +7,7 @@ local M = {}
 
 function M.install(ctx)
     -- Rescan the songs folder in-game.
-    local key = Key[ctx.config.rescan_key]
+    local key = type(Key) == "table" and Key[ctx.config.rescan_key] or nil
     if key then
         RegisterKeyBind(key, function()
             ExecuteInGameThread(function() ctx.rescan() end)

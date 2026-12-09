@@ -15,3 +15,7 @@ Thumbs.db
 
 # Build output
 /dist/
+
+# Test output
+luacov.stats.out
+luacov.report.out

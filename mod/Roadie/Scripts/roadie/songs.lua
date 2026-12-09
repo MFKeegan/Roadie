@@ -85,7 +85,9 @@ function M.scan(root, parse_ini)
     local found, problems = {}, {}
     for name, node in pairs(root) do
         if type(node) == "table" and name:sub(1, 2) ~= "__" then
-            local song, reason = M.read_song(name, node, parse_ini)
+            -- one bad folder must never break the whole scan
+            local ok, song, reason = pcall(M.read_song, name, node, parse_ini)
+            if not ok then song, reason = nil, "unexpected error: " .. tostring(song) end
             if song then
                 found[#found + 1] = song
             else
