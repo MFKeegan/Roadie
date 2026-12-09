@@ -29,6 +29,15 @@ function M.install(ctx)
     -- TODO(launch): when a custom song is selected, load its chart and audio
     -- from song.chart / song.audio instead of the game's packaged assets.
 
+    -- TODO(launch): add a "Roadie Settings" entry to the main menu. Its screen
+    -- shows ctx.menu:folders() and calls ctx.menu's add_folder(path),
+    -- edit_folder(id, path), remove_folder(id) and rescan(), showing each
+    -- result's message. Each folder row also shows its song count or error.
+    -- Still to find out: how to add a main menu entry and a screen (a new
+    -- widget, or reuse one of the game's), and whether a text box or a
+    -- folder browser is easier for picking a folder. Until then, players
+    -- edit settings.ini by hand and press the rescan key.
+
     log.info("Hooks installed (song list integration not implemented yet)")
 end
 

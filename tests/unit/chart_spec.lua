@@ -77,13 +77,6 @@ describe("chart.read_metadata", function()
         end
     end)
 
-    it("replaces broken UTF-16 surrogates and ignores an odd last byte", function()
-        local le = function(...) local t = {} for _, u in ipairs({ ... }) do t[#t + 1] = string.pack("<I2", u) end return table.concat(t) end
-        expect(chart.to_utf8("\255\254" .. le(0x41, 0xD800, 0x42, 0xDC00) .. "\0")).to_be("A\239\191\189B\239\191\189")
-        expect(chart.to_utf8("\255\254" .. le(0xD83C))).to_be("\239\191\189")
-        expect(chart.to_utf8("plain")).to_be("plain")
-    end)
-
     it("stops reading after [Song]", function()
         local m = chart.read_metadata("[Song]\n{\nName = A\n}\n[Song]\n{\nName = B\n}\n")
         expect(m.name).to_be("A")

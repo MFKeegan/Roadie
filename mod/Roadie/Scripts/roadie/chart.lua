@@ -3,6 +3,7 @@
 
 local timing = require("roadie.timing")
 local notes = require("roadie.notes")
+local encoding = require("roadie.text")
 
 local M = {}
 
@@ -23,37 +24,10 @@ local function unquote(s)
     return s:match('^"(.*)"$') or s
 end
 
--- Some older editors save UTF-16 (with a byte order mark). Converts it to
--- UTF-8; other text is returned unchanged.
-function M.to_utf8(text)
-    local first, second = text:byte(1, 2)
-    local big
-    if first == 0xFF and second == 0xFE then big = false
-    elseif first == 0xFE and second == 0xFF then big = true
-    else return text end
-    local fmt = big and ">I2" or "<I2"
-    local out, pos, n = {}, 3, #text
-    while pos + 1 <= n do
-        local unit = string.unpack(fmt, text, pos)
-        pos = pos + 2
-        if unit >= 0xD800 and unit <= 0xDBFF and pos + 1 <= n then
-            local low = string.unpack(fmt, text, pos)
-            if low >= 0xDC00 and low <= 0xDFFF then
-                unit = 0x10000 + ((unit - 0xD800) << 10) + (low - 0xDC00)
-                pos = pos + 2
-            end
-        end
-        -- unpaired surrogates become U+FFFD
-        if unit >= 0xD800 and unit <= 0xDFFF then unit = 0xFFFD end
-        out[#out + 1] = utf8.char(unit)
-    end
-    return table.concat(out)
-end
-
 -- Splits the file into { name, lines } sections. Lines are trimmed; blank
 -- lines and braces are dropped. With `only`, stops after that section.
 local function split(text, only)
-    text = M.to_utf8(text):gsub("^\239\187\191", "")
+    text = encoding.to_utf8(text):gsub("^\239\187\191", "")
     local out, current = {}, nil
     for line in text:gmatch("[^\r\n]+") do
         local header = line:match("^%s*%[(.-)%]%s*$")

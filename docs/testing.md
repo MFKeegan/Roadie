@@ -93,6 +93,9 @@ Manual checklist for each release:
 - [ ] UE4SS loads and `UE4SS.log` shows `[Roadie] [INFO] Roadie <version> loading`
 - [ ] Songs in `Songs/` are found; broken ones are listed with a reason
 - [ ] F7 rescans after adding or removing a song while the game runs
+- [ ] Song folders listed in `settings.ini` are scanned. `io.popen` works under UE4SS and doesn't flash a console window
+- [ ] Rescanning a big library (1,000+ songs) doesn't stall the game for long
+- [ ] Roadie Settings menu (once implemented): add, edit and remove a folder, rescan, and see song counts and errors per folder
 - [ ] **Non-ASCII folder names** (for example `Mötley Crüe`). On Windows, standard Lua's `io.open` can't open paths with non-ASCII characters. If UE4SS's Lua has the same limitation, these songs will fail to load and Roadie needs a workaround.
 - [ ] Custom songs appear in the song list (once implemented)
 - [ ] A custom song plays with correct audio and chart sync (once implemented)

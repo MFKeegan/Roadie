@@ -50,6 +50,17 @@ describe("ini.parse", function()
         expect(ini.parse("\239\187\191[song]\nname = A\n").song.name).to_be("A")
     end)
 
+    it("reads UTF-16 files, as some editors save them", function()
+        local function utf16(str, fmt)
+            local t = { fmt == "<I2" and "\255\254" or "\254\255" }
+            for _, c in utf8.codes(str) do t[#t + 1] = string.pack(fmt, c) end
+            return table.concat(t)
+        end
+        for _, fmt in ipairs({ "<I2", ">I2" }) do
+            expect(ini.parse(utf16("[song]\r\nname=Café\r\nartist=B\r\n", fmt)).song).to_equal({ name = "Café", artist = "B" })
+        end
+    end)
+
     it("handles Windows line endings", function()
         expect(ini.parse("[song]\r\nname = A\r\nartist = B\r\n").song).to_equal({ name = "A", artist = "B" })
     end)

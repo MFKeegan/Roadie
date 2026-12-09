@@ -40,7 +40,7 @@ Each release has two downloads:
 2. Find the game's folder: in Steam, right-click Stage Tour → **Manage** → **Browse local files**.
 3. Open the game's project folder, then `Binaries\Win64` (the folder with the game's `-Win64-Shipping.exe`).
 4. Extract the zip there, so that `ue4ss` ends up next to the `.exe`.
-5. Put your songs in `ue4ss\Mods\Roadie\Songs` and start the game.
+5. Put your songs in `ue4ss\Mods\Roadie\Songs` and start the game. Songs you already have elsewhere, like your Clone Hero `Songs` folder, can stay there: add the folder in the game's **Roadie Settings** menu (see [your own song folders](docs/song-format.md#your-own-song-folders)).
 
 To uninstall, delete `ue4ss\Mods\Roadie`. If you used the main download and have no other UE4SS mods, delete `dwmapi.dll` and the `ue4ss` folder too.
 

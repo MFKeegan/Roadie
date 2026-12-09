@@ -34,7 +34,7 @@ describe("main.lua", function()
 
     it("logs each skipped folder and lists songs in debug mode", function()
         require("roadie.config").debug = true
-        songs_node.Broken = { __files = {} }
+        songs_node.Broken = { __files = { { __name = "song.ogg", __absolute_path = "z" } } }
         songs_node.Good = { __files = {
             { __name = "song.ini", __absolute_path = "tests/fixtures/Songs/Good Song/song.ini" },
             { __name = "notes.mid", __absolute_path = "x" },
@@ -48,7 +48,7 @@ describe("main.lua", function()
 
     it("rescans when the key is pressed", function()
         load()
-        songs_node.Broken = { __files = {} }
+        songs_node.Broken = { __files = { { __name = "song.ogg", __absolute_path = "z" } } }
         lines = {}
         binds[1].fn()
         queued[1]()

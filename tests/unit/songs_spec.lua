@@ -333,9 +333,95 @@ describe("songs.scan", function()
     end)
 
     it("sorts problems by folder name", function()
-        local root = { c = dir("c", {}), a = dir("a", {}), b = dir("b", {}) }
+        local root = { c = dir("c", { "song.ogg" }), a = dir("a", { "song.ogg" }), b = dir("b", { "song.ogg" }) }
         local _, problems = songs.scan(root, meta(VALID))
         expect({ problems[1].folder, problems[2].folder, problems[3].folder }).to_equal({ "a", "b", "c" })
+    end)
+
+    describe("song packs in subfolders", function()
+        local SONG = { "song.ini", "notes.mid", "song.ogg" }
+
+        it("finds songs nested in pack folders, with path ids", function()
+            local root = {
+                Pack = { __files = { { __name = "cover.png" } },
+                    ["Tier 1"] = { __files = {}, Song = dir("Song", SONG) },
+                    Other = dir("Other", SONG),
+                },
+                Top = dir("Top", SONG),
+            }
+            local found, problems = songs.scan(root, meta(VALID))
+            local ids = {}
+            for _, s in ipairs(found) do ids[#ids + 1] = s.id end
+            table.sort(ids)
+            expect(ids).to_equal({ "Pack/Other", "Pack/Tier 1/Song", "Top" })
+            expect(problems).to_equal({})
+        end)
+
+        it("treats a folder with song files as a song even if it has subfolders", function()
+            local song = dir("Song", SONG)
+            song.Stems = dir("Stems", SONG)
+            local found = songs.scan({ Song = song }, meta(VALID))
+            expect(#found).to_be(1)
+            expect(found[1].id).to_be("Song")
+        end)
+
+        it("reports a broken song inside a pack by its path", function()
+            local root = { Pack = { __files = {}, Bad = dir("Bad", { "song.ini", "song.ogg" }) } }
+            local _, problems = songs.scan(root, meta(VALID))
+            expect(problems).to_equal({ { folder = "Pack/Bad", reason = "missing chart (notes.mid or notes.chart)" } })
+        end)
+
+        it("skips folders with nothing song-like, like artwork and videos", function()
+            local root = {
+                Pack = { __files = {}, Highways = dir("Highways", { "blue.png", "red.png" }), Video = dir("Video", { "video.webm" }) },
+                Empty = dir("Empty", {}),
+            }
+            local found, problems = songs.scan(root, meta(VALID))
+            expect(found).to_equal({})
+            expect(problems).to_equal({})
+        end)
+
+        it("reports a folder with audio but no song.ini or chart", function()
+            local _, problems = songs.scan({ Pack = { __files = {}, Half = dir("Half", { "guitar.ogg", "cover.png" }) } }, meta(VALID))
+            expect(problems).to_equal({ { folder = "Pack/Half", reason = "missing song.ini" } })
+        end)
+
+        it("stops at MAX_DEPTH folders deep", function()
+            local root = {}
+            local cur = root
+            for i = 1, songs.MAX_DEPTH + 1 do
+                cur["d" .. i] = { __files = {} }
+                cur = cur["d" .. i]
+            end
+            cur.Song = dir("Song", SONG)
+            local found, problems = songs.scan(root, meta(VALID))
+            expect(#found).to_be(0)
+            expect(problems[1].reason).to_contain("nested too deeply")
+            expect(select(2, problems[1].folder:gsub("/", ""))).to_be(songs.MAX_DEPTH - 1)
+        end)
+
+        it("finds a song exactly MAX_DEPTH folders deep", function()
+            local root = {}
+            local cur = root
+            for i = 1, songs.MAX_DEPTH - 1 do
+                cur["d" .. i] = { __files = {} }
+                cur = cur["d" .. i]
+            end
+            cur.Song = dir("Song", SONG)
+            expect(#songs.scan(root, meta(VALID))).to_be(1)
+        end)
+    end)
+
+    it("orders songs with the same artist and name by id", function()
+        local root = { b = dir("b", { "song.ini", "notes.mid", "song.ogg" }), a = dir("a", { "song.ini", "notes.mid", "song.ogg" }) }
+        local found = songs.scan(root, meta(VALID))
+        expect({ found[1].id, found[2].id }).to_equal({ "a", "b" })
+    end)
+
+    it("records each song's folder", function()
+        local root = { Good = dir("Good", { "song.ini", "notes.mid", "song.ogg" }) }
+        root.Good.__absolute_path = "/songs/Good"
+        expect(songs.scan(root, meta(VALID))[1].folder).to_be("/songs/Good")
     end)
 
     it("works with the checked-in fixtures and the real ini reader", function()

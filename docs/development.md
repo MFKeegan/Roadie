@@ -19,8 +19,22 @@ scripts/inspect-songs.lua  parses song folders outside the game and prints what 
 docs/                  song format and these notes
 ```
 
-What works now: scanning and validating the songs folder, parsing charts (`notes.chart` and `notes.mid`), logging, and an F7 rescan key.
-Not done yet: `Scripts/roadie/hooks.lua`, which adds songs to the game and hands it their chart and audio. That needs the game's internals.
+What works now: scanning and validating song folders (Roadie's own plus the player's, including song packs), saving the player's folders to `settings.ini`, parsing charts (`notes.chart` and `notes.mid`), logging, and an F7 rescan key.
+Not done yet: `Scripts/roadie/hooks.lua`, which adds songs to the game, hands it their chart and audio, and adds the Roadie Settings menu. That needs the game's internals.
+
+## Song folders and settings
+
+| Module | Does |
+|---|---|
+| `app.lua` | Roadie's running state: loads settings, scans every song folder (`app:rescan()`), holds the song list |
+| `settings.lua` | The player's song folders: checks and cleans up paths, reads and writes `settings.ini` |
+| `settings_menu.lua` | The Roadie Settings menu's actions, without the UI: `folders()`, `add_folder(path)`, `edit_folder(id, path)`, `remove_folder(id)`, `rescan()` |
+| `dirs.lua` | Lists folders outside the game (with `dir`), in the same shape as UE4SS's `IterateGameDirectories()` |
+| `gamedirs.lua` | Finds the mod's own folder through `IterateGameDirectories()` |
+
+Roadie's own `Songs` folder has id 0 and is always scanned. The player's folders have ids 1 and up, and their songs get ids like `2:Pack/Song`. Menu actions save `settings.ini` straight away and return `{ ok, message }` for the menu to show; songs change on the next rescan. Every rescan rereads `settings.ini`, so hand edits apply after pressing F7.
+
+The menu itself waits for launch: it needs a way to add a main menu entry and a screen, and a way to pick a folder. See the TODOs in `hooks.lua`.
 
 ## Chart parsing
 
