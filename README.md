@@ -1,6 +1,6 @@
 # Roadie
 
-Unofficial custom song loader for **[Stage Tour](https://stagetour.com/)**. Play songs charted in [Moonscraper Chart Editor](https://github.com/FireFox2000000/Moonscraper-Chart-Editor) in-game.
+Unofficial custom song loader (and potential modding API?) for **[Stage Tour](https://stagetour.com/)**. Play songs charted in [Moonscraper Chart Editor](https://github.com/FireFox2000000/Moonscraper-Chart-Editor) in-game.
 
 Don't have the game yet? Get it from the [official site](https://stagetour.com/) or on [Steam](https://store.steampowered.com/app/4452700/STAGE_TOUR/).
 
