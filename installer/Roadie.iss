@@ -290,14 +290,14 @@ begin
   begin
     if not IsGameWin64(WizardDirValue) then
     begin
-      MsgBox('This folder doesn''t contain Stage Tour''s -Win64-Shipping.exe.' + #13#10#13#10 +
-        'Choose the game''s <Project>\Binaries\Win64 folder.', mbError, MB_OK);
+      SuppressibleMsgBox('This folder doesn''t contain Stage Tour''s -Win64-Shipping.exe.' + #13#10#13#10 +
+        'Choose the game''s <Project>\Binaries\Win64 folder.', mbError, MB_OK, IDOK);
       Result := False;
     end
     else if HasForeignDwmapi(WizardDirValue) then
     begin
-      MsgBox('This folder already has a dwmapi.dll that isn''t from UE4SS, probably from another tool.' + #13#10#13#10 +
-        'Remove it first, or install UE4SS yourself and use the mod-only download.', mbError, MB_OK);
+      SuppressibleMsgBox('This folder already has a dwmapi.dll that isn''t from UE4SS, probably from another tool.' + #13#10#13#10 +
+        'Remove it first, or install UE4SS yourself and use the mod-only download.', mbError, MB_OK, IDOK);
       Result := False;
     end;
   end;

@@ -30,15 +30,31 @@ end
 -- installer and uninstaller both do); true if it exited with 0.
 -- cmd's `start /wait` doesn't pass the exit code back reliably, so this goes
 -- through a small PowerShell script.
+local TIMEOUT = 120
 local runner_count = 0
 local function run_and_wait(exe, args)
     runner_count = runner_count + 1
-    local script = fs.join(os.getenv("TEMP"), string.format("roadie-run-%d-%d.ps1", os.time(), runner_count))
-    fs.write(script, "$p = Start-Process -FilePath '" .. exe .. "' -ArgumentList '" .. args .. "' -Wait -PassThru\r\n"
-        .. "exit $p.ExitCode\r\n")
-    local ok = fs.run(R.PS .. ' -File "' .. script .. '" >nul 2>&1')
+    local base = fs.join(os.getenv("TEMP"), string.format("roadie-run-%d-%d", os.time(), runner_count))
+    local script, log = base .. ".ps1", base .. ".log"
+    fs.write(script, table.concat({
+        "$j = Start-Job { param($e, $a) (Start-Process -FilePath $e -ArgumentList $a -Wait -PassThru).ExitCode }"
+            .. " -ArgumentList '" .. exe .. "', '" .. args .. ' /LOG="' .. log .. '"' .. "'",
+        "if (Wait-Job $j -Timeout " .. TIMEOUT .. ") { exit [int](Receive-Job $j) }",
+        -- Setup.exe runs is-*.tmp\\<name>.tmp; the uninstaller runs a copy of itself from TEMP.
+        "Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -and ($_.ExecutablePath -eq '" .. exe
+            .. "' -or $_.ExecutablePath -like '*\\is-*.tmp\\*' -or $_.Name -like '_iu*.tmp') } |"
+            .. " ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }",
+        "exit 124",
+    }, "\r\n") .. "\r\n")
+    local ok, _, code = os.execute(R.PS .. ' -File "' .. script .. '" >nul 2>&1')
     fs.remove(script)
-    return ok
+    local log_text = fs.read(log) or "(no Inno log written)"
+    fs.remove(log)
+    if code == 124 then
+        error(string.format("%s timed out after %ds (hidden dialog?). End of Inno log:\n%s",
+            exe, TIMEOUT, log_text:sub(-3000)), 2)
+    end
+    return ok == true and code == 0
 end
 
 local SILENT = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART"

@@ -55,6 +55,7 @@ jobs:
         run: |
           if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
       - name: Tests
+        timeout-minutes: 30
         run: lua tests/run.lua
 
   release:
