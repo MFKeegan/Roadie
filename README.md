@@ -1,6 +1,6 @@
 # Roadie
 
-Unofficial custom song loader and chart tools for **[Stage Tour](https://stagetour.com/)**. Bring your own charts and play them in-game.
+Unofficial custom song loader for **[Stage Tour](https://stagetour.com/)**. Play songs charted in [Moonscraper Chart Editor](https://github.com/FireFox2000000/Moonscraper-Chart-Editor) in-game.
 
 Don't have the game yet? Get it from the [official site](https://stagetour.com/) or on [Steam](https://store.steampowered.com/app/4452700/STAGE_TOUR/).
 
@@ -13,21 +13,43 @@ Don't have the game yet? Get it from the [official site](https://stagetour.com/)
 ## What Roadie will do
 
 - **Load custom songs** into Stage Tour alongside the built-in setlist.
-- **Chart tools** to help you build and check charts for your songs.
+- **Use existing Moonscraper songs as they are.** Drop a song folder in and play. No converting, no re-charting.
+- **Play custom songs online** with friends who have the same song. *(Planned: depends on how the game's multiplayer works.)*
+
+Roadie doesn't include charting tools. Make or edit charts in Moonscraper Chart Editor.
 
 ## Requirements
 
-- Stage Tour on **PC** (Steam or Epic Games Store)
-- [UE4SS](https://github.com/UE4SS-RE/RE-UE4SS), the Unreal Engine mod loader Roadie runs on
-- Console versions (PS5, Xbox Series, Switch 2) are not supported.
+- Stage Tour on **PC** (Steam or Epic Games Store). Console versions (PS5, Xbox Series, Switch 2) are not supported.
+
+That's it. Roadie runs on [UE4SS](https://github.com/UE4SS-RE/RE-UE4SS), an Unreal Engine mod loader, and the main download already includes it.
 
 ## Installation
 
-There's no release yet. Install steps will be added here with the first release.
+> [!NOTE]
+> There's no release yet. These are the steps the first release will use.
+
+Each release has two downloads:
+
+| Download | Use it if |
+|---|---|
+| `Roadie-<version>.zip` | You don't have UE4SS installed. **Most players want this one.** It includes UE4SS. |
+| `Roadie-<version>-mod-only.zip` | You already use UE4SS for other mods. This one won't overwrite your UE4SS settings or mod list. |
+
+1. Download the zip you need from the [Releases page](https://github.com/MFKeegan/Roadie/releases).
+2. Find the game's folder: in Steam, right-click Stage Tour → **Manage** → **Browse local files**.
+3. Open the game's project folder, then `Binaries\Win64` (the folder with the game's `-Win64-Shipping.exe`).
+4. Extract the zip there, so that `ue4ss` ends up next to the `.exe`.
+5. Put your songs in `ue4ss\Mods\Roadie\Songs` and start the game.
+
+To uninstall, delete `ue4ss\Mods\Roadie`. If you used the main download and have no other UE4SS mods, delete `dwmapi.dll` and the `ue4ss` folder too.
+
+> [!TIP]
+> UE4SS loads through a `dwmapi.dll` file next to the game's exe. Some antivirus programs flag this kind of file even though it's harmless. If yours deletes it, add an exception for the game folder.
 
 ## Song format
 
-Songs go in their own folders with a `song.ini`, a chart and audio files. See the [draft song format](docs/song-format.md).
+Roadie loads Moonscraper song folders: a `notes.chart` (or `notes.mid`), the audio files, and a `song.ini` with the song's name and artist. Song folders shared online usually already have all three. See [song format](docs/song-format.md) for the details.
 
 ## Your songs, your responsibility
 
@@ -41,7 +63,12 @@ Open an [issue](https://github.com/MFKeegan/Roadie/issues) with your Roadie vers
 
 ## Contributing
 
-See [docs/development.md](docs/development.md) for the project layout, running the mod locally, tests and releases.
+Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for how to get set up, what the project accepts, and how pull requests work.
+
+## Credits
+
+- **[UE4SS](https://github.com/UE4SS-RE/RE-UE4SS)** by the UE4SS team and contributors: the Unreal Engine scripting system and mod loader Roadie is built on. The main download includes it unmodified, under its MIT License.
+- **[Moonscraper Chart Editor](https://github.com/FireFox2000000/Moonscraper-Chart-Editor)** by FireFox2000000 and contributors: the chart editor whose song folders Roadie loads. Not included with Roadie.
 
 ## Disclaimer
 
@@ -50,3 +77,5 @@ Roadie is an unofficial fan project. It is not affiliated with, endorsed by, or 
 ## License
 
 Roadie's code is released under the [MIT License](LICENSE). The license covers Roadie only, not Stage Tour or any songs you load with it.
+
+The main download includes [UE4SS](https://github.com/UE4SS-RE/RE-UE4SS) (MIT License), unmodified. Its license is included at `ue4ss/LICENSE`.

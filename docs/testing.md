@@ -23,7 +23,7 @@ Lint: `luarocks install argparse`, then `luarocks install luacheck --deps-mode=n
 |---|---|---|---|
 | Unit | `tests/unit` | Each module on its own: ini parser, song validation, folder lookup, logging, hooks, `main.lua` | < 1 s |
 | Fuzz | `tests/fuzz` | Random and generated input must never crash the parser or scanner; generated INI files must round-trip | < 1 s |
-| E2E (simulated) | `tests/e2e` | The mod installed in a fake game folder and loaded through a fake UE4SS; the real release zip built, extracted and booted | ~10 s |
+| E2E (simulated) | `tests/e2e` | The mod installed in a fake game folder and loaded through a fake UE4SS; both release zips built, extracted and booted; bad UE4SS downloads rejected; the installer run silently against fake game installs (Windows) | ~1 min |
 | In-game | not automated yet | The real game with real UE4SS | manual |
 
 ### The fake UE4SS (`tests/lib/fake_ue4ss.lua`)
@@ -35,6 +35,14 @@ It creates `<temp>/STAGE TOUR/StageTour/Binaries/Win64/ue4ss/Mods`, copies the m
 - `host:log_text()` / `host:errors()` to check what a player would see in `UE4SS.log`
 
 It models UE4SS from its documentation and bundled mods. It can't tell us anything about Stage Tour itself, or about places where the real UE4SS behaves differently. That's what the in-game tests are for.
+
+### Release zip tests
+
+`tests/e2e/package_spec.lua` builds both release zips with a small fake UE4SS zip, so it runs offline. It checks the exact contents of each zip, that UE4SS files are shipped unmodified, and that a checksum mismatch or a malformed UE4SS zip stops the build. Set `ROADIE_NETWORK_TESTS=1` to also build with the real UE4SS download (CI does this on Linux).
+
+### Installer tests
+
+`tests/e2e/installer_spec.lua` builds a test installer (fake UE4SS, its own AppId, no Add/Remove Programs entry) and runs silent installs into fake game folders: fresh install, existing UE4SS, refusing bad folders and another tool's `dwmapi.dll`, upgrades, uninstalling, and finding the game through fake Steam and Epic setups. Windows only, and needs Inno Setup 6; skipped otherwise. Takes about 40 seconds.
 
 ### Fuzz tests
 
@@ -76,4 +84,6 @@ Manual checklist for each release:
 - [ ] Custom songs appear in the song list (once implemented)
 - [ ] A custom song plays with correct audio and chart sync (once implemented)
 - [ ] The game still works normally with Roadie installed and no songs
-- [ ] Online modes: custom songs are kept out
+- [ ] Online (once implemented): two players with the same custom song can play it together
+- [ ] Online (once implemented): a player missing the song gets a clear message, not a crash or desync
+- [ ] Custom songs never submit scores to the official leaderboards
