@@ -29,8 +29,14 @@ describe("e2e: release zip", function()
         local ok = fs.run(PS .. ' -File scripts/package.ps1 -Version ' .. VERSION .. ' -OutDir "' .. out .. '"' .. (fs.windows and " >nul" or " >/dev/null"))
         assert(ok, "package.ps1 failed")
         assert(fs.read(zip), "zip not created at " .. zip)
-        local ex = PS .. ' -Command "Expand-Archive -LiteralPath \'' .. zip .. '\' -DestinationPath \'' .. extracted .. '\'"'
-        assert(fs.run(ex), "Expand-Archive failed")
+        -- .NET ZipFile rather than Expand-Archive: when CI runs this from pwsh 7,
+        -- Windows PowerShell 5.1 inherits PSModulePath and loads pwsh's
+        -- incompatible Archive module, and Expand-Archive fails.
+        local ex = PS .. ' -Command "$ErrorActionPreference = \'Stop\'; '
+            .. 'Add-Type -AssemblyName System.IO.Compression.FileSystem; '
+            .. '[IO.Compression.ZipFile]::ExtractToDirectory(\'' .. zip .. '\', \'' .. extracted .. '\')"'
+        assert(fs.run(ex), "extracting the zip failed")
+        assert(fs.read(fs.join(extracted, "ue4ss", "Mods", "Roadie", "Scripts", "main.lua")), "zip extracted but main.lua is missing")
     end
 
     before_all(build_and_extract)

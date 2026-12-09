@@ -12,11 +12,16 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $dist = if ($OutDir) { $OutDir } else { Join-Path $root 'dist' }
+# Use the long form of the path from here on. Windows PowerShell 5.1's New-Item
+# fails under 8.3 short paths (CI's TEMP is C:\Users\RUNNER~1\...), and
+# Resolve-Path / Get-ChildItem disagree about short vs long names.
+[void][IO.Directory]::CreateDirectory($dist)
+$dist = (Get-Item -LiteralPath $dist).FullName
 $stage = Join-Path $dist 'stage'
 $modOut = Join-Path $stage 'ue4ss/Mods/Roadie'
 
 Remove-Item $stage -Recurse -Force -ErrorAction SilentlyContinue
-New-Item -ItemType Directory -Force $modOut | Out-Null
+[void][IO.Directory]::CreateDirectory($modOut)
 Copy-Item (Join-Path $root 'mod/Roadie/*') $modOut -Recurse
 [IO.File]::WriteAllText((Join-Path $modOut 'Scripts/roadie/version.lua'), "return `"$Version`"`n", [Text.UTF8Encoding]::new($false))
 Copy-Item (Join-Path $root 'LICENSE') (Join-Path $modOut 'LICENSE.txt')
@@ -27,7 +32,7 @@ Remove-Item $zip -ErrorAction SilentlyContinue
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 $archive = [IO.Compression.ZipFile]::Open($zip, 'Create')
 try {
-    $stageFull = (Resolve-Path $stage).Path.TrimEnd('\', '/')
+    $stageFull = (Get-Item -LiteralPath $stage).FullName.TrimEnd('\', '/')
     foreach ($f in Get-ChildItem $stage -Recurse -File) {
         $entry = $f.FullName.Substring($stageFull.Length + 1) -replace '\\', '/'
         [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $f.FullName, $entry)
