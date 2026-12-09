@@ -1,0 +1,14 @@
+/rea/
+
+# game files and extracted game data
+*.pak
+*.utoc
+*.ucas
+*.assets
+*.bundle
+/dumps/
+
+# OS / editor
+Thumbs.db
+.DS_Store
+.vscode/
