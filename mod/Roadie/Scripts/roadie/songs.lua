@@ -20,6 +20,11 @@ M.STEMS = {
     crowd = true,
 }
 
+local function is_audio(name)
+    local stem, ext = name:match("^(.+)%.([%w]+)$")
+    return stem ~= nil and M.AUDIO_EXTENSIONS[ext] ~= nil and M.STEMS[stem] ~= nil
+end
+
 local function files_by_name(node)
     local map = {}
     for _, f in ipairs(node.__files or {}) do
@@ -105,9 +110,8 @@ function M.read_song(folder_name, node, parse_ini, read_chart_metadata)
 
     local audio, count = {}, 0
     for name, path in pairs(files) do
-        local stem, ext = name:match("^(.+)%.([%w]+)$")
-        if stem and M.AUDIO_EXTENSIONS[ext] and M.STEMS[stem] then
-            audio[stem] = path
+        if is_audio(name) then
+            audio[name:match("^(.+)%.")] = path
             count = count + 1
         end
     end
@@ -115,6 +119,7 @@ function M.read_song(folder_name, node, parse_ini, read_chart_metadata)
 
     return {
         id = folder_name,
+        folder = node.__absolute_path,
         name = meta.name,
         artist = meta.artist,
         album = meta.album,
@@ -156,25 +161,74 @@ function M.load_chart(song, read_file)
     return parsed
 end
 
--- Returns (songs, problems), each sorted for stable output.
+-- Song packs nest songs in subfolders (Pack\Tier 1\Song). Deeper than this
+-- is almost certainly a wrong folder choice, like a whole drive.
+M.MAX_DEPTH = 8
+
+local SONG_FILES = { ["song.ini"] = true, ["notes.chart"] = true, ["notes.mid"] = true }
+
+-- "song": has a song.ini or chart. "audio": only audio, likely a song
+-- missing files. nil: nothing song-like (artwork, videos, highways).
+local function song_files(node)
+    local found = nil
+    for _, f in ipairs(node.__files or {}) do
+        local name = f.__name:lower()
+        if SONG_FILES[name] then return "song" end
+        if is_audio(name) then found = "audio" end
+    end
+    return found
+end
+
+local function subfolders(node)
+    local out = {}
+    for name, child in pairs(node) do
+        if type(name) == "string" and type(child) == "table" and name:sub(1, 2) ~= "__" then
+            out[#out + 1] = { name = name, node = child }
+        end
+    end
+    return out
+end
+
+function M.sort(list)
+    table.sort(list, function(a, b)
+        if a.artist:lower() ~= b.artist:lower() then return a.artist:lower() < b.artist:lower() end
+        if a.name:lower() ~= b.name:lower() then return a.name:lower() < b.name:lower() end
+        return a.id < b.id
+    end)
+    return list
+end
+
+-- Returns (songs, problems), each sorted for stable output. A folder with a
+-- song.ini or chart is a song; other folders with subfolders are packs,
+-- searched in turn. A folder with only audio is reported as a song missing
+-- its files; folders with nothing song-like are skipped. Song ids are paths
+-- inside root, joined with "/".
 function M.scan(root, parse_ini, read_chart_metadata)
     local found, problems = {}, {}
-    for name, node in pairs(root) do
-        if type(node) == "table" and name:sub(1, 2) ~= "__" then
-            -- one bad folder must never break the whole scan
-            local ok, song, reason = pcall(M.read_song, name, node, parse_ini, read_chart_metadata)
-            if not ok then song, reason = nil, "unexpected error: " .. tostring(song) end
-            if song then
-                found[#found + 1] = song
-            else
-                problems[#problems + 1] = { folder = name, reason = reason }
+    local function visit(node, prefix, depth)
+        for _, sub in ipairs(subfolders(node)) do
+            local id = prefix .. sub.name
+            local kind = song_files(sub.node)
+            if kind ~= "song" and #subfolders(sub.node) > 0 then
+                if depth < M.MAX_DEPTH then
+                    visit(sub.node, id .. "/", depth + 1)
+                else
+                    problems[#problems + 1] = { folder = id, reason = "folders nested too deeply (more than " .. M.MAX_DEPTH .. ")" }
+                end
+            elseif kind then
+                -- one bad folder must never break the whole scan
+                local ok, song, reason = pcall(M.read_song, id, sub.node, parse_ini, read_chart_metadata)
+                if not ok then song, reason = nil, "unexpected error: " .. tostring(song) end
+                if song then
+                    found[#found + 1] = song
+                else
+                    problems[#problems + 1] = { folder = id, reason = reason }
+                end
             end
         end
     end
-    table.sort(found, function(a, b)
-        if a.artist:lower() ~= b.artist:lower() then return a.artist:lower() < b.artist:lower() end
-        return a.name:lower() < b.name:lower()
-    end)
+    visit(root, "", 1)
+    M.sort(found)
     table.sort(problems, function(a, b) return a.folder < b.folder end)
     return found, problems
 end

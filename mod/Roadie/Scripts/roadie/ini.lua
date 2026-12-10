@@ -1,6 +1,8 @@
 -- Minimal INI parser for song.ini files.
 -- Section and key names are lowercased; values are trimmed strings.
 
+local encoding = require("roadie.text")
+
 local M = {}
 
 local function trim(s)
@@ -10,7 +12,7 @@ end
 function M.parse(text)
     local result = {}
     local section = nil
-    text = text:gsub("^\239\187\191", "") -- strip UTF-8 BOM
+    text = encoding.to_utf8(text):gsub("^\239\187\191", "") -- strip UTF-8 BOM
     for line in (text .. "\n"):gmatch("([^\r\n]*)\r?\n") do
         line = trim(line)
         local first = line:sub(1, 1)

@@ -133,3 +133,78 @@ describe("e2e: mod in a fake game install", function()
         expect(elapsed).to_be_less_than(2)
     end)
 end)
+
+-- settings.ini holds Windows paths, so these only run on Windows.
+if require("lib.fs").windows then
+    describe("e2e: the player's own song folders", function()
+        local fs = require("lib.fs")
+        local host, library
+        before_each(function()
+            host = Host.new()
+            host:install_mod_from("mod/Roadie", "Roadie")
+            host:install_globals()
+            library = fs.join(host.root, "My Songs")
+        end)
+        after_each(function() host:destroy() end)
+
+        local function settings(text) fs.write(fs.join(host:mod_dir("Roadie"), "settings.ini"), text) end
+        local function add_song(path)
+            fs.write(fs.join(path, "song.ini"), "[song]\nname = " .. path:match("([^\\]+)$") .. "\nartist = Lib\n")
+            fs.write(fs.join(path, "notes.chart"), "")
+            fs.write(fs.join(path, "song.ogg"), "")
+        end
+
+        it("ships without a settings.ini, so upgrades never replace it", function()
+            expect(fs.exists(fs.join(host:mod_dir("Roadie"), "settings.ini"))).to_be(false)
+        end)
+
+        it("finds songs in a folder from settings.ini, including song packs", function()
+            add_song(fs.join(library, "Loose Song"))
+            add_song(fs.join(library, "Pack", "Tier 1", "Packed Song"))
+            settings("[folders]\n1 = " .. library .. "\n")
+            host:load_mod("Roadie")
+            expect(host:errors()).to_equal({})
+            expect(host:log_text()).to_contain("Found 2 custom song(s) in " .. library)
+            expect(host:log_text()).to_contain("2 custom song(s) in total")
+        end)
+
+        it("warns about a folder that doesn't exist and still loads", function()
+            settings("[folders]\n1 = " .. fs.join(host.root, "Unplugged Drive") .. "\n")
+            expect(host:load_mod("Roadie")).to_be(true)
+            expect(host:log_text()).to_contain("Unplugged Drive: folder not found")
+            expect(host:errors()).to_equal({})
+        end)
+
+        it("keeps folders added and removed in the settings menu across a restart", function()
+            add_song(fs.join(library, "Menu Song"))
+            local roadie = host:require_from("Roadie", "roadie.app").new()
+            roadie:rescan()
+            local menu = host:require_from("Roadie", "roadie.settings_menu").new(roadie)
+
+            local added = menu:add_folder('"' .. library .. '\\"')
+            expect(added.ok).to_be(true)
+            expect(fs.read(fs.join(host:mod_dir("Roadie"), "settings.ini"))).to_contain("1 = " .. library)
+            expect(menu:rescan().songs).to_be(1)
+
+            -- restart the game
+            host:load_mod("Roadie")
+            expect(host:errors()).to_equal({})
+            expect(host:log_text()).to_contain("Found 1 custom song(s) in " .. library)
+
+            expect(menu:remove_folder(added.folder.id).ok).to_be(true)
+            host:clear_log()
+            host:load_mod("Roadie")
+            expect(host:log_text()).not_to_contain(library)
+            expect(host:log_text()).to_contain("Found 0 custom song(s)")
+        end)
+
+        it("picks up a folder added to settings.ini after F7", function()
+            add_song(fs.join(library, "Later"))
+            host:load_mod("Roadie")
+            settings("[folders]\n1 = " .. library .. "\n")
+            host:clear_log()
+            host:press("F7")
+            expect(host:log_text()).to_contain("Found 1 custom song(s) in " .. library)
+        end)
+    end)
+end

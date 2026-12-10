@@ -8,8 +8,9 @@ Roadie is a [UE4SS](https://github.com/UE4SS-RE/RE-UE4SS) Lua mod. Stage Tour ap
 mod/Roadie/            the mod as it's installed (ue4ss/Mods/Roadie/)
   enabled.txt          tells UE4SS to load it
   Scripts/main.lua     entry point
-  Scripts/roadie/      modules (song scanning, chart parsing, game hooks)
+  Scripts/roadie/      modules (settings, song scanning, chart parsing, game hooks)
   Songs/               where players put songs
+  settings.ini         the player's own song folders; written by Roadie, not in the repo or releases
 installer/Roadie.iss   Windows installer (Inno Setup)
 tests/                 unit, fuzz and e2e tests, the test framework and the fake UE4SS
 scripts/package.ps1    builds the release zips
@@ -19,8 +20,22 @@ scripts/inspect-songs.lua  parses song folders outside the game and prints what 
 docs/                  song format and these notes
 ```
 
-What works now: scanning and validating the songs folder, parsing charts (`notes.chart` and `notes.mid`), logging, and an F7 rescan key.
-Not done yet: `Scripts/roadie/hooks.lua`, which adds songs to the game and hands it their chart and audio. That needs the game's internals.
+What works now: scanning and validating song folders (Roadie's own plus the player's, including song packs), saving the player's folders to `settings.ini`, parsing charts (`notes.chart` and `notes.mid`), logging, and an F7 rescan key.
+Not done yet: `Scripts/roadie/hooks.lua`, which adds songs to the game, hands it their chart and audio, and adds the Roadie Settings menu. That needs the game's internals.
+
+## Song folders and settings
+
+| Module | Does |
+|---|---|
+| `app.lua` | Roadie's running state: loads settings, scans every song folder (`app:rescan()`), holds the song list |
+| `settings.lua` | The player's song folders: checks and cleans up paths, reads and writes `settings.ini` |
+| `settings_menu.lua` | The Roadie Settings menu's actions, without the UI: `folders()`, `add_folder(path)`, `edit_folder(id, path)`, `remove_folder(id)`, `rescan()` |
+| `dirs.lua` | Lists folders outside the game (with `dir`), in the same shape as UE4SS's `IterateGameDirectories()` |
+| `gamedirs.lua` | Finds the mod's own folder through `IterateGameDirectories()` |
+
+Roadie's own `Songs` folder has id 0 and is always scanned. The player's folders have ids 1 and up, and their songs get ids like `2:Pack/Song`. Menu actions save `settings.ini` straight away and return `{ ok, message }` for the menu to show; songs change on the next rescan. Every rescan rereads `settings.ini`, so hand edits apply after pressing F7.
+
+The menu itself waits for launch: it needs a way to add a main menu entry and a screen, and a way to pick a folder. See the TODOs in `hooks.lua`.
 
 ## Chart parsing
 
@@ -117,7 +132,7 @@ Push a tag like `v0.1.0`. CI runs the tests, builds the release with `scripts/pa
 
 - finds Stage Tour through Steam (including secondary libraries) or Epic, and installs into the folder with the game's `-Win64-Shipping.exe`
 - installs UE4SS only if it isn't already there, and refuses to overwrite another tool's `dwmapi.dll`
-- keeps players' songs and `config.lua` edits on upgrade; uninstalling never deletes songs
+- keeps players' songs, `settings.ini` and `config.lua` edits on upgrade; uninstalling never deletes songs
 - is unsigned for now, so Windows SmartScreen will warn about it
 
 It isn't attached to GitHub releases yet.

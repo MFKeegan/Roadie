@@ -2,10 +2,6 @@ describe("gamedirs", function()
     local gamedirs
     before_each(function() gamedirs = require("roadie.gamedirs") end)
 
-    local function tree_with_songs(songs_node)
-        return { Game = { Binaries = { Win64 = { ue4ss = { Mods = { Roadie = { Songs = songs_node } } } } } } }
-    end
-
     describe("walk", function()
         it("follows a path", function()
             local leaf = {}
@@ -37,20 +33,34 @@ describe("gamedirs", function()
         end)
     end)
 
-    describe("find_songs_dir", function()
-        it("finds Mods/Roadie/Songs under the game's Binaries/Win64/ue4ss", function()
+    describe("child", function()
+        it("finds a subfolder case-insensitively", function()
             local songs = {}
-            IterateGameDirectories = function() return tree_with_songs(songs) end
-            local node, where = gamedirs.find_songs_dir()
-            expect(node).to_be(songs)
-            expect(where).to_contain("Mods\\Roadie\\Songs")
+            expect(gamedirs.child({ songs = songs }, "Songs")).to_be(songs)
+        end)
+
+        it("returns nil for a missing subfolder or node", function()
+            expect(gamedirs.child({}, "Songs")).to_be_nil()
+            expect(gamedirs.child(nil, "Songs")).to_be_nil()
+        end)
+    end)
+
+    describe("find_mod_dir", function()
+        it("finds Mods/Roadie under the game's Binaries/Win64/ue4ss", function()
+            local mod = {}
+            IterateGameDirectories = function()
+                return { Game = { Binaries = { Win64 = { ue4ss = { Mods = { Roadie = mod } } } } } }
+            end
+            local node, where = gamedirs.find_mod_dir()
+            expect(node).to_be(mod)
+            expect(where).to_be("<Project>\\Binaries\\Win64\\ue4ss\\Mods\\Roadie")
         end)
 
         it("returns nil plus where it looked when the folder is missing", function()
             IterateGameDirectories = function() return { Game = { Binaries = {} } } end
-            local node, where = gamedirs.find_songs_dir()
+            local node, where = gamedirs.find_mod_dir()
             expect(node).to_be_nil()
-            expect(where).to_contain("Songs")
+            expect(where).to_contain("Mods\\Roadie")
         end)
 
         local broken = {
@@ -63,7 +73,7 @@ describe("gamedirs", function()
         for _, b in ipairs(broken) do
             it("reports IterateGameDirectories as unavailable when " .. b[1], function()
                 IterateGameDirectories = b[2]
-                local node, where = gamedirs.find_songs_dir()
+                local node, where = gamedirs.find_mod_dir()
                 expect(node).to_be_nil()
                 expect(where).to_be("IterateGameDirectories unavailable")
             end)

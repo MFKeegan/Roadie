@@ -98,14 +98,23 @@ describe("songs fuzz (seed " .. SEED .. ")", function()
     local NAMES = { "song.ini", "notes.mid", "notes.chart", "song.ogg", "guitar.OGG", "drums_3.wav", "bass.mp3",
         "vocals.opus", "album.png", "README", "x.ogg", ".ogg", "song.", "SONG.INI" }
 
-    it("puts every folder in exactly one of found/problems and never errors", function()
+    -- Names that make a folder look like a song (a song.ini, chart or audio stem).
+    local SONGLIKE = { ["song.ini"] = true, ["notes.mid"] = true, ["notes.chart"] = true, ["song.ogg"] = true,
+        ["guitar.OGG"] = true, ["drums_3.wav"] = true, ["bass.mp3"] = true, ["vocals.opus"] = true, ["SONG.INI"] = true }
+
+    it("puts every song-like folder in exactly one of found/problems and never errors", function()
         local r = rng(SEED + 3)
         for i = 1, ITERATIONS / 5 do
-            local root, count = { __files = {} }, r(0, 15)
-            for f = 1, count do
-                local files = {}
-                for _ = 1, r(0, 6) do files[#files + 1] = { __name = NAMES[r(1, #NAMES)], __absolute_path = "p" } end
+            local root, count = { __files = {} }, 0
+            for f = 1, r(0, 15) do
+                local files, songlike = {}, false
+                for _ = 1, r(0, 6) do
+                    local name = NAMES[r(1, #NAMES)]
+                    files[#files + 1] = { __name = name, __absolute_path = "p" }
+                    songlike = songlike or SONGLIKE[name] == true
+                end
                 root["folder" .. f] = { __files = files }
+                if songlike then count = count + 1 end
             end
             local metas = { false, {}, { name = "N" }, { name = "N", artist = "A" }, { name = "", artist = "" } }
             local parse = function()

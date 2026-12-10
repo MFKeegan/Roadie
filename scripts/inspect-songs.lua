@@ -1,4 +1,4 @@
--- Parses song folders outside the game and prints what Roadie reads from
+-- Parses song folders outside the game (song packs in subfolders too) and prints what Roadie reads from
 -- them: a quick way to check real Moonscraper songs.
 --
 --   lua scripts/inspect-songs.lua "<Songs folder or one song folder>" [--notes]
@@ -7,6 +7,7 @@
 
 package.path = "mod/Roadie/Scripts/?.lua;" .. package.path
 local songs = require("roadie.songs")
+local dirs = require("roadie.dirs")
 
 local path, show_notes = nil, false
 for _, a in ipairs(arg) do
@@ -15,28 +16,6 @@ end
 if not path then
     io.stderr:write('usage: lua scripts/inspect-songs.lua "<folder>" [--notes]\n')
     os.exit(2)
-end
-
-local windows = package.config:sub(1, 1) == "\\"
-
-local function list(dir, dirs)
-    local cmd = windows
-        and string.format('dir /b %s "%s" 2>nul', dirs and "/ad" or "/a-d", dir)
-        or string.format('find "%s" -mindepth 1 -maxdepth 1 -type %s -printf "%%f\\n" 2>/dev/null', dir, dirs and "d" or "f")
-    local out, p = {}, io.popen(cmd)
-    for line in p:lines() do out[#out + 1] = line end
-    p:close()
-    table.sort(out)
-    return out
-end
-
--- A directory node shaped like UE4SS's IterateGameDirectories().
-local function node(dir)
-    local n = { __files = {} }
-    for _, f in ipairs(list(dir, false)) do
-        n.__files[#n.__files + 1] = { __name = f, __absolute_path = dir .. "/" .. f }
-    end
-    return n
 end
 
 local function count(list_) return list_ and #list_ or 0 end
@@ -91,18 +70,29 @@ local function report(song)
 end
 
 path = path:gsub("[/\\]+$", "")
-local root = { __files = {} }
-local subdirs = list(path, true)
-local own = node(path)
-local is_song = false
-for _, f in ipairs(own.__files) do
-    local name = f.__name:lower()
-    if name == "notes.chart" or name == "notes.mid" or name == "song.ini" then is_song = true end
+-- dir and find print full paths, so give them one
+if package.config:sub(1, 1) == "\\" then
+    path = path:gsub("/", "\\")
+    if not path:match("^%a:") and not path:match("^\\\\") then
+        local p = io.popen("cd")
+        path = p:read("l") .. "\\" .. path
+        p:close()
+    end
+elseif path:sub(1, 1) ~= "/" then
+    path = os.getenv("PWD") .. "/" .. path
 end
-if is_song then
-    root[path:match("[^/\\]+$") or path] = own
-else
-    for _, d in ipairs(subdirs) do root[d] = node(path .. "/" .. d) end
+local tree, err = dirs.tree(path)
+if not tree then
+    io.stderr:write(path .. ": " .. err .. "\n")
+    os.exit(2)
+end
+-- A single song folder is scanned as a folder holding just that song.
+local root = tree
+for _, f in ipairs(tree.__files) do
+    local name = f.__name:lower()
+    if name == "notes.chart" or name == "notes.mid" or name == "song.ini" then
+        root = { __files = {}, [path:match("[^/\\]+$") or path] = tree }
+    end
 end
 
 local found, problems = songs.scan(root)

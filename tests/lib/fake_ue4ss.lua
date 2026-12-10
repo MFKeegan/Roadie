@@ -113,6 +113,17 @@ function Host:load_mod(name)
     return true
 end
 
+-- Requires one of a mod's modules from its installed Scripts folder, to drive
+-- parts the game can't reach yet (like the settings menu before its UI exists).
+function Host:require_from(name, module)
+    local saved_path = package.path
+    package.path = fs.join(self:mod_dir(name), "Scripts", "?.lua") .. ";" .. saved_path
+    local ok, result = pcall(require, module)
+    package.path = saved_path
+    if not ok then error(result, 2) end
+    return result
+end
+
 -- Simulates a key press, then runs any game-thread work it queued.
 function Host:press(key_name)
     local code = KEYS[key_name]

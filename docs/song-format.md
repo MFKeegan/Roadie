@@ -20,7 +20,21 @@ Songs/
     album.png          (ignored for now)
 ```
 
-The folder name is the song's ID on your PC. Keep it unique.
+Song packs can keep songs in subfolders (for example `Songs/My Pack/Tier 1/My Song/`), up to 8 folders deep. A folder with a `song.ini`, `notes.chart` or `notes.mid` is a song; any other folder is searched for songs inside it.
+
+The folder's path inside `Songs` is the song's ID on your PC.
+
+## Your own song folders
+
+Songs can also stay where they already are, such as your Clone Hero `Songs` folder. Add those folders in the **Roadie Settings** menu in the game (coming once the game is out), which saves them to `ue4ss/Mods/Roadie/settings.ini`. Until the menu exists, edit that file yourself and press F7 in the game to rescan:
+
+```ini
+[folders]
+1 = C:\Users\You\Documents\Clone Hero\Songs
+2 = E:\More Songs
+```
+
+Songs in these folders follow the same rules as in `Songs`, including song packs in subfolders. Use full paths. Each number is the folder's ID; keep it the same when you change a path. A folder can't be inside another one on the list, or inside Roadie's own `Songs` folder, since its songs would show up twice. Roadie's own `Songs` folder is always scanned. Upgrading Roadie never replaces `settings.ini`. A folder whose path has a Windows setting name between `%` signs (like `%PATH%`) can't be scanned; rename it to remove the `%` signs.
 
 For online play (planned), songs will likely be matched by their chart contents rather than folder names, so two players' copies of the same song match even if their folders are named differently.
 
