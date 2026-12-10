@@ -1,17 +1,20 @@
 namespace Roadie.Input;
 
 /// <summary>Something a Roadie keybind can do.</summary>
-public sealed record KeybindAction(string Id, string Label, KeyCombo? Default);
+/// <param name="AlternativeTo">The action this is a second key for, or null.</param>
+public sealed record KeybindAction(string Id, string Label, KeyCombo? Default, string? AlternativeTo = null);
 
 /// <summary>The player's keybinds: one key (or none) per action.</summary>
 public sealed class Keybinds
 {
     public const string Rescan = "rescan";
+    public const string RescanAlternative = "rescan alt";
 
     /// <summary>Every action, in the order the Keybinds menu lists them.</summary>
     public static readonly IReadOnlyList<KeybindAction> Actions = new[]
     {
         new KeybindAction(Rescan, "Rescan songs", new KeyCombo("F7")),
+        new KeybindAction(RescanAlternative, "Rescan songs (alternative)", null, Rescan),
     };
 
     // Keys the game, Windows or Steam already use. Menu navigation keys are left alone so

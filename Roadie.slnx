@@ -1,6 +1,8 @@
 <Solution>
   <Folder Name="/src/GameApi/">
+    <Project Path="src/GameApi/Il2CppEliteSDF/Il2CppEliteSDF.csproj" />
     <Project Path="src/GameApi/Il2Cppmscorlib/Il2Cppmscorlib.csproj" />
+    <Project Path="src/GameApi/Unity.InputSystem/Unity.InputSystem.csproj" />
     <Project Path="src/GameApi/Unity.TextMeshPro/Unity.TextMeshPro.csproj" />
     <Project Path="src/GameApi/UnityEngine.CoreModule/UnityEngine.CoreModule.csproj" />
     <Project Path="src/GameApi/UnityEngine.IMGUIModule/UnityEngine.IMGUIModule.csproj" />

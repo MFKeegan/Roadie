@@ -354,7 +354,10 @@ public class KeybindsMenuTests
     [Fact]
     public void Lists_every_action_with_its_key()
     {
-        var row = Assert.Single(_menu.Keybinds());
+        var rows = _menu.Keybinds();
+        Assert.Equal(2, rows.Count);
+        Assert.Equal(new KeybindRow(Keybinds.RescanAlternative, "Rescan songs (alternative)", null, null, Keybinds.Rescan), rows[1]);
+        var row = rows[0];
         Assert.Equal(new KeybindRow(Keybinds.Rescan, "Rescan songs", new KeyCombo("F7"), new KeyCombo("F7")), row);
         Assert.True(row.IsDefault);
         Assert.Equal("F7", row.KeyText);

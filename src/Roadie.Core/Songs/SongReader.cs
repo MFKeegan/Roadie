@@ -192,6 +192,12 @@ public sealed class SongReader
             return Result<ParsedChart>.Fail("could not read " + song.Chart + ": " + e.Message);
         }
 
+        return ParseChart(song, data);
+    }
+
+    /// <summary>Like <see cref="LoadChart"/>, for a chart file that's already been read.</summary>
+    internal static Result<ParsedChart> ParseChart(Song song, byte[] data)
+    {
         var parsed = song.Chart.EndsWith(".chart", StringComparison.OrdinalIgnoreCase)
             ? ChartReader.Parse(data, song.ChartOptions)
             : MidChartReader.Parse(data, song.ChartOptions);

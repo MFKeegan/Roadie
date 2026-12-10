@@ -1,4 +1,5 @@
 using System.Globalization;
+using Roadie.Library;
 using Roadie.Settings;
 using Roadie.Songs;
 
@@ -47,6 +48,9 @@ public sealed class RoadieApp
     public UserSettings Settings { get; set; } = new();
 
     public IReadOnlyList<Song> Songs { get; private set; } = Array.Empty<Song>();
+
+    /// <summary>The songs the game can play, from the last scan.</summary>
+    public SongLibrary Library { get; private set; } = SongLibrary.Empty;
 
     public IReadOnlyList<ScanProblem> Problems { get; private set; } = Array.Empty<ScanProblem>();
 
@@ -178,6 +182,7 @@ public sealed class RoadieApp
             Songs = SongScanner.Sort(found);
             Problems = problems;
             Folders = folders;
+            Library = BuildLibrary(Songs);
             if (Settings.Folders.Count > 0)
             {
                 _log.Info(string.Format(CultureInfo.InvariantCulture, "{0} custom song(s) in total", found.Count));
@@ -191,6 +196,23 @@ public sealed class RoadieApp
                 }
             }
         }
+    }
+
+    private SongLibrary BuildLibrary(IReadOnlyList<Song> songs)
+    {
+        if (songs.Count == 0)
+        {
+            return SongLibrary.Empty;
+        }
+
+        var library = SongLibrary.Build(_fs, songs, _fs.Combine(DataDir, "songs.cache"), _log);
+        foreach (var (song, reason) in library.Unplayable)
+        {
+            _log.Warn("Not in the game's song list: " + song.Folder + ": " + reason);
+        }
+
+        _log.Info(string.Format(CultureInfo.InvariantCulture, "{0} custom song(s) ready for the game's song list", library.Songs.Count));
+        return library;
     }
 
     private static string Prefixed(int id, string songId) => id.ToString(CultureInfo.InvariantCulture) + ":" + songId;

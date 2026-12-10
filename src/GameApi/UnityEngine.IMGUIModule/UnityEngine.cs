@@ -29,6 +29,19 @@ public sealed class GUIStyle : Il2CppSystem.Object
     public bool richText { get => throw null; set => throw null; }
 
     public GUIStyleState normal { get => throw null; set => throw null; }
+
+    public Vector2 CalcSize(GUIContent content) => throw null;
+}
+
+public class GUIContent : Il2CppSystem.Object
+{
+    public GUIContent(IntPtr pointer)
+        : base(pointer)
+    {
+    }
+
+    public GUIContent(string text)
+        : base(IntPtr.Zero) => throw null;
 }
 
 public sealed class GUIStyleState : Il2CppSystem.Object

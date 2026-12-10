@@ -17,10 +17,12 @@ public class GameApiTests
 {
     private static readonly Dictionary<string, Version> StandIns = new()
     {
+        ["Il2CppEliteSDF"] = new Version(0, 0, 0, 0),
         ["Il2Cppmscorlib"] = new Version(4, 0, 0, 0),
         ["UnityEngine.CoreModule"] = new Version(0, 0, 0, 0),
         ["UnityEngine.IMGUIModule"] = new Version(0, 0, 0, 0),
         ["Unity.TextMeshPro"] = new Version(0, 0, 0, 0),
+        ["Unity.InputSystem"] = new Version(1, 19, 0, 0),
     };
 
     private static string ModDll => (ReleaseFixture.Current ?? throw new InvalidOperationException("release fixture not created")).ModDll;
@@ -145,47 +147,57 @@ public class GameApiTests
         var game = RequireGame();
         using var real = new Meta(Path.Combine(game, "UnityEngine.CoreModule.dll"));
         using var standIn = new Meta(StandInPath("UnityEngine.CoreModule"));
-        foreach (var name in new[] { "UnityEngine.Rect", "UnityEngine.Color" })
+        foreach (var name in new[] { "UnityEngine.Rect", "UnityEngine.Color", "UnityEngine.Vector2", "UnityEngine.Vector3" })
         {
             Assert.Equal(real.Fields(name), standIn.Fields(name));
         }
     }
 
     [Fact]
-    public void Every_game_method_roadie_patches_is_in_the_game()
+    public void Every_game_method_roadie_patches_is_in_the_game_and_safe_to_patch()
     {
         var game = RequireGame();
-        var assemblies = Directory.GetFiles(game, "Il2Cpp*.dll").Select(f => new Meta(f)).ToList();
-        try
+        var problems = new List<string>();
+        foreach (var (assembly, type, method, parameters) in GameNames.MenuMethods.Concat(GameNames.InputMethods)
+            .Concat(GameNames.ScoreMethods).Concat(GameNames.SongMethods))
         {
-            var problems = new List<string>();
-            foreach (var (type, method, parameters) in GameNames.Methods)
+            using var real = new Meta(Path.Combine(game, assembly + ".dll"));
+            var found = real.MethodParameters(type, method).Where(p => p.Length == parameters).ToList();
+            if (found.Count == 0)
             {
-                var found = assemblies.Select(a => a.MethodParameterCounts(type, method)).FirstOrDefault(c => c != null);
-                if (found == null || !found.Contains(parameters))
-                {
-                    problems.Add(type + "." + method + " with " + parameters + " parameter(s)");
-                }
+                problems.Add("missing " + type + "." + method + " with " + parameters + " parameter(s) in " + assembly);
             }
 
-            var inputProps = assemblies.Select(a => a.PropertyNames(GameNames.MenuInput)).FirstOrDefault(p => p != null);
-            foreach (var prop in GameNames.MenuInputProperties)
+            // Patching a method that takes a struct by reference crashes the game.
+            if (found.Any(p => p.Any(t => t.EndsWith('&'))))
             {
-                if (inputProps == null || !inputProps.Contains(prop))
-                {
-                    problems.Add(GameNames.MenuInput + "." + prop);
-                }
+                problems.Add(type + "." + method + " has a by-reference parameter");
             }
+        }
 
-            Assert.Empty(problems);
-        }
-        finally
+        // Called by name (see GameControls)
+        using var common = new Meta(Path.Combine(game, GameNames.CommonAssembly + ".dll"));
+        foreach (var method in new[]
         {
-            foreach (var a in assemblies)
+            "get_" + GameNames.PlayerActionsAsset, "get_" + GameNames.PlayerActionsDevice, GameNames.PlayerActionsUpdateGlyphs,
+        })
+        {
+            if (!common.MethodParameters(GameNames.PlayerActions, method).Any(p => p.Length == 0))
             {
-                a.Dispose();
+                problems.Add("missing " + GameNames.PlayerActions + "." + method);
             }
         }
+
+        foreach (var (assembly, type, method, parameters) in GameNames.SongMembers)
+        {
+            using var real = new Meta(Path.Combine(game, assembly + ".dll"));
+            if (!real.MethodParameters(type, method).Any(p => p.Length == parameters))
+            {
+                problems.Add("missing " + type + "." + method + " with " + parameters + " parameter(s) in " + assembly);
+            }
+        }
+
+        Assert.Empty(problems);
     }
 
     /// <summary>The stand-in as built with these tests (the project references it).</summary>
@@ -336,18 +348,13 @@ public class GameApiTests
                 .ToList();
         }
 
-        public List<int>? MethodParameterCounts(string type, string method) =>
+        public List<ImmutableArray<string>> MethodParameters(string type, string method) =>
             FindType(type) is { } h
                 ? Md.GetTypeDefinition(h).GetMethods().Select(Md.GetMethodDefinition)
                     .Where(m => Md.GetString(m.Name) == method)
-                    .Select(m => m.DecodeSignature(_names, null).ParameterTypes.Length)
+                    .Select(m => m.DecodeSignature(_names, null).ParameterTypes)
                     .ToList()
-                : null;
-
-        public List<string>? PropertyNames(string type) =>
-            FindType(type) is { } h
-                ? Md.GetTypeDefinition(h).GetProperties().Select(p => Md.GetString(Md.GetPropertyDefinition(p).Name)).ToList()
-                : null;
+                : new List<ImmutableArray<string>>();
 
         private static string Method(string name, MethodSignature<string> sig, int generics, bool instance) =>
             (instance ? string.Empty : "static ") + sig.ReturnType + " " + name

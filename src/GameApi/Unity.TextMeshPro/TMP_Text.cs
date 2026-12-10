@@ -9,5 +9,7 @@ public class TMP_Text : UnityEngine.Component
     {
     }
 
+    public int maxVisibleCharacters { get => throw null; set => throw null; }
+
     public string text { get => throw null; set => throw null; }
 }

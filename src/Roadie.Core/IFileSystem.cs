@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Roadie;
 
 /// <summary>The file access Roadie needs. Tests use an in-memory version.</summary>
@@ -14,6 +16,9 @@ public interface IFileSystem
     IEnumerable<string> GetFiles(string path);
 
     byte[] ReadAllBytes(string path);
+
+    /// <summary>Changes when the file does (its size and time), without reading it.</summary>
+    string Stamp(string path);
 
     /// <summary>Writes <c>path.tmp</c> first and then replaces <paramref name="path"/>,
     /// so a crash mid-write never leaves half a file.</summary>
@@ -39,6 +44,12 @@ public sealed class RealFileSystem : IFileSystem
     public IEnumerable<string> GetFiles(string path) => Directory.EnumerateFiles(path);
 
     public byte[] ReadAllBytes(string path) => File.ReadAllBytes(path);
+
+    public string Stamp(string path)
+    {
+        var file = new FileInfo(path);
+        return file.Length.ToString(CultureInfo.InvariantCulture) + "-" + file.LastWriteTimeUtc.Ticks.ToString(CultureInfo.InvariantCulture);
+    }
 
     public void WriteAllBytesAtomic(string path, byte[] data)
     {

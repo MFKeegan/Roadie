@@ -59,6 +59,22 @@ public sealed class SettingsMenu
         return new MenuResult(true, message);
     }
 
+    /// <summary>Whether Roadie looks for a newer version when the game starts.</summary>
+    public bool ChecksForUpdates => _app.Settings.CheckForUpdates;
+
+    public MenuResult SetChecksForUpdates(bool on)
+    {
+        var copy = _app.Settings.Copy();
+        copy.CheckForUpdates = on;
+        if (_app.SaveSettings(copy) is { } error)
+        {
+            return MenuResult.Failed(error);
+        }
+
+        _app.Settings = copy;
+        return new MenuResult(true, on ? "Roadie will check for updates when the game starts" : "Roadie won't check for updates on its own");
+    }
+
     /// <summary>Changes a copy of the settings and keeps it only if it saves.</summary>
     private FolderResult Change(Func<UserSettings, Result<SongFolder>> edit, Func<SongFolder, string> describe)
     {

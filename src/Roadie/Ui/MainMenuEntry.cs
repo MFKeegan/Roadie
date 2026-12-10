@@ -1,6 +1,6 @@
-using System.Reflection;
 using System.Runtime.InteropServices;
 using HarmonyLib;
+using Il2CppEliteSDF;
 using Il2CppInterop.Runtime;
 using Il2CppInterop.Runtime.InteropTypes;
 using Il2CppTMPro;
@@ -10,8 +10,8 @@ namespace Roadie.Ui;
 
 /// <summary>Puts a "Roadie Settings" button in the game's main menu, between Settings and
 /// Quit Game. It's a copy of the game's own Settings button, so it looks and behaves like
-/// the others; choosing it opens the Roadie screen instead of the game's settings. While
-/// that screen is open, the game's menus don't get any input.
+/// the others; choosing it opens the Roadie screen instead of the game's settings.
+/// <see cref="GameControls"/> keeps the game's menus still while that screen is open.
 ///
 /// The game's classes are found by name (see <see cref="GameNames"/>). If a game update
 /// renames one, Roadie logs a warning and leaves the menu alone.</summary>
@@ -19,6 +19,13 @@ internal static class MainMenuEntry
 {
     private const string ButtonText = "Roadie Settings";
     private const string PreviewText = "Add your song folders and change Roadie's keybinds.";
+
+    /// <summary>How far the panel's title and buttons move up, so one more button fits.</summary>
+    private const float TitleShift = 12f;
+    private const float ButtonsShift = 22f;
+
+    private static readonly Color Purple = new(0.24f, 0.08f, 0.42f, 1f);
+    private static readonly Color SelectedPurple = new(0.46f, 0.16f, 0.78f, 1f);
 
     private static ScreenController? _ui;
     private static ILog? _log;
@@ -33,19 +40,11 @@ internal static class MainMenuEntry
         _ui = ui;
         _log = log;
 
-        var methods = new Dictionary<string, MethodBase>();
-        foreach (var (type, method, parameters) in GameNames.Methods)
+        var methods = GameMethods.Find(
+            GameNames.MenuMethods, "Roadie Settings won't be in the main menu. You can still edit settings.ini.", log);
+        if (methods == null)
         {
-            var found = AccessTools.TypeByName(type) is { } t
-                ? AccessTools.GetDeclaredMethods(t).FirstOrDefault(m => m.Name == method && m.GetParameters().Length == parameters)
-                : null;
-            if (found == null)
-            {
-                log.Warn("Can't find " + type + "." + method + " in the game (it may have updated): Roadie Settings won't be in the main menu. You can still edit settings.ini.");
-                return false;
-            }
-
-            methods[type + "." + method] = found;
+            return false;
         }
 
         void Patch(string type, string method, string? prefix = null, string? postfix = null)
@@ -60,8 +59,6 @@ internal static class MainMenuEntry
         Patch(GameNames.MainMenu, "ShowPreview", postfix: nameof(AfterShowPreview));
         Patch(GameNames.AsyncButton, "OnSubmit", prefix: nameof(BeforeSubmit));
         Patch(GameNames.AsyncButton, "OnSelect", prefix: nameof(BeforeSelect));
-        Patch(GameNames.NavManager, "HandleMenuAction", prefix: nameof(BeforeNavInput));
-        Patch(GameNames.Page, "HandleMenuAction", prefix: nameof(BeforePageInput));
         return true;
     }
 
@@ -104,6 +101,10 @@ internal static class MainMenuEntry
             label.text = ButtonText;
         }
 
+        Paint(button.transform.Find(GameNames.IdleBackground), Purple);
+        Paint(button.transform.Find(GameNames.SelectedBackground), SelectedPurple);
+        MakeRoom(menu.transform.Find(GameNames.MenuPanel));
+
         _button = button.Pointer;
         _selected = false;
         _previewWas = null;
@@ -112,6 +113,29 @@ internal static class MainMenuEntry
         _previewTitle = preview?.Find(GameNames.PreviewTitle)?.GetComponentInChildren<TMP_Text>(true);
         _previewDescription = preview?.Find(GameNames.PreviewDescription)?.GetComponentInChildren<TMP_Text>(true);
         _log?.Debug("Added Roadie Settings to the main menu");
+    }
+
+    private static void Paint(Transform? background, Color color)
+    {
+        var shape = background?.GetComponentInChildren<SDF>(true);
+        if (shape != null)
+        {
+            shape.m_UseGradientPrimaryColor = false;
+            shape.primaryColor = color;
+        }
+    }
+
+    /// <summary>Moves everything in the panel up (the submenus too, so they line up), or the
+    /// last button would touch the panel's bottom edge.</summary>
+    private static void MakeRoom(Transform? panel)
+    {
+        for (var i = 0; i < (panel?.childCount ?? 0); i++)
+        {
+            var child = panel!.GetChild(i);
+            var position = child.localPosition;
+            position.y += child.name == GameNames.MenuTitle ? TitleShift : ButtonsShift;
+            child.localPosition = position;
+        }
     }
 
     /// <summary>The copied button would otherwise put the game's translated "Settings" back.</summary>
@@ -131,6 +155,12 @@ internal static class MainMenuEntry
 
     private static bool BeforeSubmit(object __instance, ref bool __result)
     {
+        if (_ui is { BlocksGameInput: true })
+        {
+            __result = true; // nothing behind Roadie's screen can be pressed
+            return false;
+        }
+
         if (!IsRoadieButton(__instance))
         {
             return true;
@@ -166,7 +196,8 @@ internal static class MainMenuEntry
             {
                 _previewWas ??= (_previewTitle.text, _previewDescription.text);
                 _previewTitle.text = ButtonText;
-                _previewDescription.text = PreviewText;
+                _previewTitle.maxVisibleCharacters = int.MaxValue; // the game limits it to "Settings"
+                _previewDescription.text = _ui?.Screen.UpdateNotice is { } notice ? notice + " " + PreviewText : PreviewText;
             }
             else if (_previewWas is { } was)
             {
@@ -179,31 +210,6 @@ internal static class MainMenuEntry
         {
             _log?.Debug("Couldn't update the preview panel: " + e.Message);
         }
-    }
-
-    // The game hands each menu input (a MenuInput) to these. While Roadie's screen is
-    // open, it gets the input and the game's menus don't.
-    private static bool BeforeNavInput(object __1, ref bool __result)
-    {
-        if (_ui is not { BlocksGameInput: true })
-        {
-            return true;
-        }
-
-        _ui.OnGameInput(__1);
-        __result = true;
-        return false;
-    }
-
-    private static bool BeforePageInput(object __1)
-    {
-        if (_ui is not { BlocksGameInput: true })
-        {
-            return true;
-        }
-
-        _ui.OnGameInput(__1);
-        return false;
     }
 
     private static string ClassName(Il2CppObjectBase obj)

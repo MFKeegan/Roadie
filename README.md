@@ -1,20 +1,32 @@
 # Roadie
 
-Unofficial custom song loader (and potential modding API?) for **[Stage Tour](https://stagetour.com/)**. Play songs charted in [Moonscraper Chart Editor](https://github.com/FireFox2000000/Moonscraper-Chart-Editor) in-game.
+Unofficial custom song loader (and potential modding API?) for **[Stage Tour](https://stagetour.com/)**. Play custom charts made in [Moonscraper Chart Editor](https://github.com/FireFox2000000/Moonscraper-Chart-Editor) or for Clone Hero in the game's Quickplay, and remap the game's keyboard controls.
 
 Don't have the game yet? Get it from the [official site](https://stagetour.com/) or on [Steam](https://store.steampowered.com/app/4452700/STAGE_TOUR/).
 
 > [!WARNING]
-> **Roadie is in early development and isn't usable yet.** It loads in the game and finds and reads your songs, but it can't put them in the game's song list yet. Watch or star this repo to get notified when the first release is out.
+> **Roadie is in early development and has no release yet.** Playing custom charts is built but still has to be tested in the game. Watch or star this repo to get notified when the first release is out.
 
 Stage Tour is a Unity game, so Roadie is a [MelonLoader](https://github.com/LavaGang/MelonLoader) mod.
 
-## What Roadie will do
+## Features
 
-- **Load custom songs** into Stage Tour alongside the built-in setlist.
-- **Use existing Moonscraper songs as they are.** Drop a song folder in and play. No converting, no re-charting.
-- **Keep custom songs off the official leaderboards.** Scores on custom songs are never submitted.
-- **Play custom songs online** with friends who have the same song. *(Planned: depends on how the game's multiplayer works.)*
+**Custom charts**
+
+- **Your songs in Quickplay**, listed next to the game's own, with album art, previews and difficulty ratings.
+- **Existing charts work as they are.** Both `notes.chart` and `notes.mid` are read. No converting, no re-charting.
+- **Lead guitar, bass/rhythm and drums**, on every difficulty the chart has.
+- **Kept off the official leaderboards.** Scores on custom songs are never submitted.
+
+**Quality of life**
+
+- **Roadie Settings in the main menu**, so you don't have to edit files. It works with a keyboard, a guitar or the mouse.
+- **Remap the game's keyboard controls**: menus, guitar, drums and more, each with an optional second key.
+- **Use the song folders you already have**, wherever they are on your PC, including song packs.
+- **Rescan without restarting**: press F7 after adding or removing songs.
+- **Update notices** when there's a newer Roadie.
+
+**Planned:** playing custom songs online with friends who have the same song, if the game's multiplayer allows it.
 
 Roadie doesn't include charting tools. Make or edit charts in Moonscraper Chart Editor.
 
@@ -53,20 +65,82 @@ To uninstall, use **Add or remove programs** in Windows. Your songs and `setting
 
 To uninstall, delete `Mods\Roadie.dll`. Your songs and settings in `UserData\Roadie` stay until you delete that folder too. If you used the full zip and have no other MelonLoader mods, delete `version.dll` and the `MelonLoader` folder as well.
 
+## Custom charts
+
 ### Adding songs
 
-1. Put your songs in `UserData\Roadie\Songs` in the game folder and start the game.
-2. Songs you already have elsewhere, like your Clone Hero `Songs` folder, can stay there. In the game's main menu, choose **Roadie Settings**, then **Add a song folder** and pick the folder. Roadie Settings also rescans your songs and changes Roadie's keys (see [Roadie Settings](docs/song-format.md#roadie-settings)).
-3. Press **F7** in the game to rescan your songs after adding or removing some. You can change the key in Roadie Settings.
+1. Put each song's folder in `UserData\Roadie\Songs` in the game folder. To use songs you keep somewhere else, open **Roadie Settings** in the main menu, choose **Add a song folder** and pick the folder.
+2. Choose **Rescan songs**, or press **F7** in the game. Songs are also scanned each time the game starts.
+3. Open **Quickplay** and pick a song. If the song list was already open, leave it and open it again.
+
+### What a song needs
+
+```
+My Band - My Song/
+  notes.chart     or notes.mid
+  song.ogg        the audio: .ogg, .mp3 or .wav, as one file or separate stems
+  song.ini        name, artist and so on (optional with notes.chart)
+  album.png       optional, or album.jpg
+```
+
+Song folders shared online usually already have everything. See [song format](docs/song-format.md) for every file and setting Roadie reads.
+
+### What works in the game
+
+| | |
+|---|---|
+| **Parts** | 5-fret lead guitar, bass or rhythm guitar, drums |
+| **Not yet** | Vocals, keys and 6-fret parts, `.opus` audio, lip sync, light shows made for the song |
+| **Online** | Custom songs aren't listed in online rooms |
+| **Progress** | Custom songs don't count towards leaderboards, stats, unlocks or achievements |
+
+The game goes into its own offline mode while a custom song plays, so no score is sent, and back online when the song ends.
+
+If a song is missing from the list, `MelonLoader\Latest.log` in the game folder names it and says why. Two copies of the same chart are listed once.
+
+## Roadie Settings
+
+Choose **Roadie Settings** in the main menu, between Settings and Quit Game. Changes are saved straight away.
+
+| Tab | What you can do |
+|---|---|
+| **Song Folders** | Add, change and remove song folders, see how many songs each one has, and rescan |
+| **Keybinds** | Change Roadie's rescan key and the game's keyboard controls |
+| **Updates** | See your version, check for a newer one, and turn the automatic check on or off |
+
+| Keyboard | Guitar | Does |
+|---|---|---|
+| Up / Down | Strum | Move |
+| Left / Right | Orange (right only) | Switch tab, or move between a key and its alternative |
+| Enter | Green | Choose |
+| Esc | Red | Back, or close |
+| Delete | Yellow | Remove a folder, or clear a key |
+| Backspace | Blue | Put a key back to its default |
+
+With a mouse, click a row to select it and click it again to change it. Picking a folder opens a Windows window, which needs a mouse or keyboard.
+
+### Keybinds
+
+- **To change a key**, choose it and press the new one. If another control in the same group already uses that key, the two swap.
+- **Every key can have an alternative**, which works alongside the main one. It's empty until you set it.
+- **To undo changes**, put back one key's default or choose **Reset all keybinds**.
+
+Only keyboard keys can be changed, not guitar, gamepad or MIDI drum buttons. The game's own files aren't touched: your keys are kept in Roadie's `settings.ini`.
+
+### Updates
+
+Roadie asks GitHub for a newer version when the game starts, and tells you in the main menu and Roadie Settings if there is one. It never downloads or installs anything itself.
+
+### settings.ini
+
+Everything here is also in `UserData\Roadie\settings.ini`, if you'd rather edit it by hand. Press F7 in the game to apply your edits. See [song format](docs/song-format.md#your-own-song-folders) for what goes in it.
+
+## Troubleshooting
 
 Roadie's messages show in the MelonLoader console window and in `MelonLoader\Latest.log`.
 
 > [!TIP]
 > MelonLoader loads through a `version.dll` file next to the game's exe. Some antivirus programs flag this kind of file even though it's harmless. If yours deletes it, add an exception for the game folder.
-
-## Song format
-
-Roadie loads Moonscraper song folders: a `notes.chart` (or `notes.mid`) and the audio files, plus a `song.ini` with the song's name and artist (optional with `notes.chart`, which can hold them itself). Song folders shared online usually already have everything. See [song format](docs/song-format.md) for the details.
 
 ## Your songs, your responsibility
 

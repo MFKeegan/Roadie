@@ -5,7 +5,8 @@ namespace Roadie.Menus;
 
 /// <summary>A row in the keybind list.</summary>
 /// <param name="Key">The current key, or null for none.</param>
-public sealed record KeybindRow(string Action, string Label, KeyCombo? Key, KeyCombo? Default)
+/// <param name="AlternativeTo">The action this is a second key for, or null.</param>
+public sealed record KeybindRow(string Action, string Label, KeyCombo? Key, KeyCombo? Default, string? AlternativeTo = null)
 {
     public bool IsDefault => Key == Default;
 
@@ -23,7 +24,7 @@ public sealed class KeybindsMenu
 
     public List<KeybindRow> Keybinds() =>
         Input.Keybinds.Actions
-            .Select(a => new KeybindRow(a.Id, a.Label, _app.Settings.Keybinds.Get(a.Id), a.Default))
+            .Select(a => new KeybindRow(a.Id, a.Label, _app.Settings.Keybinds.Get(a.Id), a.Default, a.AlternativeTo))
             .ToList();
 
     /// <summary>Sets a keybind from text like "Ctrl+F7" (what the menu builds from the keys
@@ -53,7 +54,7 @@ public sealed class KeybindsMenu
             ? Change(a, a.Default, a.Label + " is back to " + (a.Default?.ToString() ?? "no key"))
             : MenuResult.Failed("Roadie has no action called '" + action + "'");
 
-    /// <summary>Puts every usual key back.</summary>
+    /// <summary>Puts every usual key back, Roadie's and the game's.</summary>
     public MenuResult ResetAll()
     {
         var copy = _app.Settings.Copy();
@@ -68,6 +69,7 @@ public sealed class KeybindsMenu
             copy.Keybinds.Set(a.Id, keybinds.Get(a.Id));
         }
 
+        copy.GameKeys.Clear();
         return Save(copy, "All keybinds are back to their usual keys");
     }
 

@@ -12,7 +12,9 @@ public sealed class MemoryFileSystem : IFileSystem
     /// <summary>Paths that throw when read or listed, to test error handling.</summary>
     public Dictionary<string, Exception> Failures { get; } = new(StringComparer.OrdinalIgnoreCase);
 
-    public int Reads { get; private set; }
+    public int Reads => _reads;
+
+    private int _reads;
 
     public MemoryFileSystem AddFile(string path, string text = "") => AddFile(path, Encoding.UTF8.GetBytes(text));
 
@@ -74,9 +76,18 @@ public sealed class MemoryFileSystem : IFileSystem
     public byte[] ReadAllBytes(string path)
     {
         path = Clean(path);
-        Reads++;
+        Interlocked.Increment(ref _reads); // charts are read on several threads
         Fail(path);
         return _files.TryGetValue(path, out var data) ? data : throw new FileNotFoundException("Could not find file '" + path + "'.", path);
+    }
+
+    public string Stamp(string path)
+    {
+        path = Clean(path);
+        Fail(path);
+        return _files.TryGetValue(path, out var data)
+            ? Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(data))
+            : throw new FileNotFoundException("Could not find file '" + path + "'.", path);
     }
 
     public void WriteAllBytesAtomic(string path, byte[] data)

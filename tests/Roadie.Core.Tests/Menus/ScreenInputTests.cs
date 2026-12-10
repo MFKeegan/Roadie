@@ -1,93 +1,104 @@
+using System.Text.Json;
 using Roadie.Input;
 using Roadie.Menus;
+using Roadie.Tests.Support;
 
 namespace Roadie.Tests.Menus;
 
 public class ScreenInputTests
 {
-    [Theory]
-    [InlineData("Up", "Press", ScreenButton.Up)]
-    [InlineData("Up", "Repeat", ScreenButton.Up)]
-    [InlineData("JumpUp", "Press", ScreenButton.Up)]
-    [InlineData("Down", "Repeat", ScreenButton.Down)]
-    [InlineData("JumpDown", "Press", ScreenButton.Down)]
-    [InlineData("Left", "Press", ScreenButton.Left)]
-    [InlineData("Right", "Press", ScreenButton.Right)]
-    [InlineData("Green", "Press", ScreenButton.Select)]
-    [InlineData("Red", "Press", ScreenButton.Back)]
-    [InlineData("Yellow", "Press", ScreenButton.Remove)]
-    [InlineData("Blue", "Press", ScreenButton.Reset)]
-    public void Maps_the_games_menu_actions(string action, string state, ScreenButton expected) =>
-        Assert.Equal(expected, ScreenInput.FromGame(action, state));
-
-    [Theory]
-    [InlineData("Green", "Release")]
-    [InlineData("Green", "Hold")]
-    [InlineData("Green", "Repeat")] // holding a fret doesn't press it again and again
-    [InlineData("Left", "Repeat")]
-    [InlineData("Up", "Release")]
-    [InlineData("Orange", "Press")]
-    [InlineData("Start", "Press")]
-    [InlineData("Select", "Press")]
-    [InlineData("JumpStart", "Press")]
-    [InlineData("", "")]
-    public void Ignores_the_rest(string action, string state) =>
-        Assert.Null(ScreenInput.FromGame(action, state));
-
     [Fact]
-    public void Takes_an_input_handed_to_two_handlers_once()
-    {
-        var input = new ScreenInput();
-        Assert.Equal(ScreenButton.Down, input.Game("Down", "Press", 12.5, 1.0));
-        Assert.Null(input.Game("Down", "Press", 12.5, 1.0));
-        Assert.Equal(ScreenButton.Down, input.Game("Down", "Repeat", 12.9, 1.4));
-        Assert.Equal(ScreenButton.Down, input.Game("Down", "Press", 13.5, 2.0));
-    }
-
-    [Fact]
-    public void Takes_a_key_that_arrives_both_ways_once()
-    {
-        var input = new ScreenInput();
-        Assert.Equal(ScreenButton.Select, input.Keyboard(ScreenButton.Select, 5.0));
-        Assert.Null(input.Game("Green", "Press", 99, 5.05));
-        Assert.Equal(ScreenButton.Back, input.Game("Red", "Press", 100, 5.1));
-        Assert.Null(input.Keyboard(ScreenButton.Back, 5.15));
-    }
-
-    [Fact]
-    public void Takes_quick_presses_from_the_same_source()
-    {
-        var input = new ScreenInput();
-        Assert.Equal(ScreenButton.Down, input.Keyboard(ScreenButton.Down, 1.0));
-        Assert.Equal(ScreenButton.Down, input.Keyboard(ScreenButton.Down, 1.05));
-        Assert.Equal(ScreenButton.Select, input.Game("Green", "Press", 1, 1.1));
-        Assert.Equal(ScreenButton.Select, input.Game("Green", "Press", 2, 1.15));
-    }
-
-    [Fact]
-    public void Takes_the_other_source_again_once_the_moment_has_passed()
-    {
-        var input = new ScreenInput();
-        input.Keyboard(ScreenButton.Select, 1.0);
-        Assert.Equal(ScreenButton.Select, input.Game("Green", "Press", 7, 1.01 + ScreenInput.SameMomentSeconds));
-    }
-
-    [Fact]
-    public void Every_button_has_a_keyboard_key_the_mod_knows()
+    public void Every_button_has_one_key_the_mod_can_read()
     {
         foreach (var button in Enum.GetValues<ScreenButton>())
         {
-            var key = ScreenInput.KeyboardKeys.Single(k => k.Button == button).Key;
-            Assert.NotEqual(0, Keys.VirtualKey(key));
+            Assert.NotEqual(0, Keys.VirtualKey(ScreenInput.KeyboardKeys.Single(k => k.Button == button).Key));
+        }
+    }
+
+    [Fact]
+    public void Every_button_can_be_pressed_on_a_guitar() =>
+        Assert.All(Enum.GetValues<ScreenButton>(), b => Assert.Contains(ScreenInput.ControllerActions, a => a.Button == b));
+
+    [Theory]
+    [InlineData(ScreenButton.Select, "Enter", "Green")]
+    [InlineData(ScreenButton.Back, "Esc", "Red")]
+    [InlineData(ScreenButton.Remove, "Del", "Yellow")]
+    [InlineData(ScreenButton.Reset, "Backspace", "Blue")]
+    [InlineData(ScreenButton.Right, "Left/Right", "Orange")]
+    public void Names_buttons_for_the_footer(ScreenButton button, string keyboard, string controller)
+    {
+        Assert.Equal(keyboard, ScreenInput.ButtonName(button, false));
+        Assert.Equal(controller, ScreenInput.ButtonName(button, true));
+    }
+
+    [Fact]
+    public void Copies_the_games_menu_controls_without_the_keyboard()
+    {
+        var json = ScreenInput.ControllerJson(GameControlsJson.Default)!;
+        Assert.Empty(GameBindings.Parse(json));
+        using var doc = JsonDocument.Parse(json);
+        var map = Assert.Single(doc.RootElement.GetProperty("maps").EnumerateArray());
+        Assert.Equal(ScreenInput.MenuMap, map.GetProperty("name").GetString());
+        Assert.Equal(
+            new[] { "Green", "Red", "Up", "Down", ScreenInput.ScrollUp, ScreenInput.ScrollDown },
+            map.GetProperty("actions").EnumerateArray().Select(a => a.GetProperty("name").GetString()));
+        Assert.Equal(4, map.GetProperty("bindings").EnumerateArray().Count(b => b.GetProperty("path").GetString() == "<Gamepad>/buttonSouth"));
+    }
+
+    [Fact]
+    public void Keeps_a_combined_binding_only_if_a_controller_uses_it()
+    {
+        const string json = """
+            {"maps":[{"name":"Menu","actions":[{"name":"Up"}],"bindings":[
+            {"name":"keys","path":"1DAxis","action":"Up","isComposite":true},
+            {"name":"positive","path":"<Keyboard>/w","action":"Up","isPartOfComposite":true},
+            {"name":"stick","path":"1DAxis","action":"Up","isComposite":true},
+            {"name":"positive","path":"<Gamepad>/leftStick/up","action":"Up","isPartOfComposite":true}]}]}
+            """;
+        var copy = ScreenInput.ControllerJson(json)!;
+        Assert.Contains("\"stick\"", copy);
+        Assert.DoesNotContain("\"keys\"", copy);
+    }
+
+    [Fact]
+    public void Has_no_controller_buttons_when_the_game_has_no_menu_controls() =>
+        Assert.Null(ScreenInput.ControllerJson("""{"maps":[{"name":"Other"}]}"""));
+
+    [Fact]
+    public void Finds_the_topmost_thing_under_the_mouse()
+    {
+        var targets = new ScreenTargets();
+        targets.Add(0, 0, 100, 20, new RowTarget(3));
+        targets.Add(50, 0, 20, 20, new RowTarget(3, true));
+        Assert.Equal(new RowTarget(3), targets.At(10, 10));
+        Assert.Equal(new RowTarget(3, true), targets.At(55, 10));
+        Assert.Null(targets.At(100, 10));
+        targets.Clear();
+        Assert.Null(targets.At(10, 10));
+    }
+
+    [Fact]
+    public void Scrolls_with_the_selection_and_the_wheel()
+    {
+        var scroll = new ScreenScroll();
+        int First(int selected, ScreenTab tab = ScreenTab.Keybinds)
+        {
+            scroll.Update(tab, selected, 30, 10);
+            return scroll.First;
         }
 
-        Assert.Equal("Esc", ScreenInput.KeyName(ScreenButton.Back));
-        Assert.Equal("Del", ScreenInput.KeyName(ScreenButton.Remove));
-        Assert.Equal("Enter", ScreenInput.KeyName(ScreenButton.Select));
-        Assert.Equal("Green", ScreenInput.GameName(ScreenButton.Select));
-        Assert.Equal("Red", ScreenInput.GameName(ScreenButton.Back));
-        Assert.Equal("Yellow", ScreenInput.GameName(ScreenButton.Remove));
-        Assert.Equal("Blue", ScreenInput.GameName(ScreenButton.Reset));
-        Assert.Equal("Up", ScreenInput.GameName(ScreenButton.Up));
+        Assert.Equal(0, First(1));
+        Assert.Equal(0, First(8));
+        Assert.Equal(1, First(9));
+        Assert.Equal(20, First(29));
+        Assert.Equal(20, First(25));
+        Assert.Equal(4, First(5));
+        scroll.By(8);
+        Assert.Equal(12, First(5)); // stays where the wheel put it
+        scroll.By(100);
+        Assert.Equal(20, First(5));
+        Assert.Equal(5, First(6)); // the selection moved: back to it
+        Assert.Equal(0, First(0, ScreenTab.SongFolders));
     }
 }

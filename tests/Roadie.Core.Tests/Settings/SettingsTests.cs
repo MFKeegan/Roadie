@@ -205,6 +205,16 @@ public class UserSettingsTests
     }
 
     [Fact]
+    public void Checks_for_updates_unless_told_not_to()
+    {
+        Assert.True(UserSettings.Parse("[general]\ndebug = true\n").Settings.CheckForUpdates);
+        var off = UserSettings.Parse("[general]\ncheck_for_updates = no\n").Settings;
+        Assert.False(off.CheckForUpdates);
+        Assert.False(off.Copy().CheckForUpdates);
+        Assert.False(UserSettings.Parse(off.Serialize()).Settings.CheckForUpdates);
+    }
+
+    [Fact]
     public void An_empty_keybind_means_no_key()
     {
         var (s, problems) = UserSettings.Parse("[keybinds]\nrescan =\n");

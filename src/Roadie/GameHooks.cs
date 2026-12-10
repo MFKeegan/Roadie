@@ -1,9 +1,11 @@
+using Roadie.Menus;
+using Roadie.Quickplay;
 using Roadie.Ui;
 
 namespace Roadie;
 
 /// <summary>What the game hooks get to work with.</summary>
-internal sealed record GameContext(RoadieApp App, ScreenController Screen, ILog Log);
+internal sealed record GameContext(RoadieApp App, ScreenController Screen, GameKeybindsMenu GameKeybinds, ILog Log);
 
 /// <summary>Game integration: everything that depends on Stage Tour's own code. Stage Tour
 /// is a Unity (IL2CPP) game; MelonLoader generates C# stand-ins for its classes in
@@ -15,23 +17,30 @@ internal static class GameHooks
 {
     public static void Install(GameContext ctx, HarmonyLib.Harmony harmony)
     {
+        GameControls.Install(harmony, ctx);
         var menu = MainMenuEntry.Install(harmony, ctx.Screen, ctx.Log);
 
-        // TODO: add custom songs to the game's song list. Find the class that builds the
-        // list (the game's music library: Il2CppRebirthClient.Menu.MusicLibrary), add its
-        // name to GameNames, then patch it like MainMenuEntry does.
+        var songs = InstallSongs(ctx, harmony);
+        ctx.Log.Info("Game hooks installed: "
+            + (menu ? "Roadie Settings is in the main menu" : "no Roadie Settings in the main menu")
+            + (songs ? ", custom songs are in Quickplay" : ", no custom songs in Quickplay"));
+    }
 
-        // TODO: when a custom song is selected, give the game its chart
-        // (SongReader.LoadChart) and audio (Song.Audio) instead of the packaged assets.
-        // The game plays audio through FMOD, which can stream .ogg/.opus/.mp3/.wav files
-        // from disk.
+    /// <summary>All or nothing, and the score guard first: without it, custom songs would be
+    /// sent to the official leaderboards.</summary>
+    private static bool InstallSongs(GameContext ctx, HarmonyLib.Harmony harmony)
+    {
+        const string without = "custom songs won't be in the game";
+        var methods = GameMethods.Find(GameNames.SongMethods, without, ctx.Log);
+        if (methods == null
+            || GameMethods.Find(GameNames.SongMembers.Where(m => m.Method != ".ctor"), without, ctx.Log) == null
+            || !ScoreGuard.Install(harmony, ctx.Log))
+        {
+            return false;
+        }
 
-        // TODO: keep custom songs off the official leaderboards and out of online matches
-        // until online play with custom songs is built. Find where scores are submitted
-        // (the Rebirth API client) and skip it when the song is a custom one.
-
-        ctx.Log.Info(menu
-            ? "Game hooks installed: Roadie Settings is in the main menu (song list integration not implemented yet)"
-            : "Game hooks installed (song list integration not implemented yet)");
+        SongLoader.Install(harmony, ctx, methods);
+        SongList.Install(harmony, ctx, methods);
+        return true;
     }
 }

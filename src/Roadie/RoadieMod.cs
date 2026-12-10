@@ -4,6 +4,7 @@ using Roadie;
 using Roadie.Input;
 using Roadie.Menus;
 using Roadie.Ui;
+using Roadie.Updates;
 
 [assembly: MelonInfo(typeof(RoadieMod), "Roadie", ModInfo.Version, "Roadie contributors", "https://github.com/MFKeegan/Roadie")]
 [assembly: MelonGame("RedOctane Games", "Stage Tour")]
@@ -32,11 +33,17 @@ public sealed class RoadieMod : MelonMod
         _hotkeys = new HotkeyWatcher(Win32.IsKeyDown);
         StartRescan();
 
+        // After the scan, which is what reads settings.ini.
+        var updates = new UpdateChecker(ModInfo.Version, Web.Get, log);
+        var app = _app;
+        _scan?.ContinueWith(_ => updates.CheckAtStart(app.Settings.CheckForUpdates), TaskScheduler.Default);
+
         var settings = new SettingsMenu(_app);
-        _screen = new ScreenController(new RoadieScreen(settings, new KeybindsMenu(_app)), settings, log);
+        var gameKeybinds = new GameKeybindsMenu(_app);
+        _screen = new ScreenController(new RoadieScreen(settings, new KeybindsMenu(_app), gameKeybinds, updates), settings, updates, log);
         try
         {
-            GameHooks.Install(new GameContext(_app, _screen, log), HarmonyInstance);
+            GameHooks.Install(new GameContext(_app, _screen, gameKeybinds, log), HarmonyInstance);
         }
         catch (Exception e)
         {
@@ -61,10 +68,20 @@ public sealed class RoadieMod : MelonMod
             _screen?.Screen.Close();
         }
 
+        try
+        {
+            GameControls.Update();
+        }
+        catch (Exception e)
+        {
+            LoggerInstance.Error("Couldn't update the game's controls: " + e);
+            _screen?.Screen.Close();
+        }
+
         // Keybinds are off while Roadie Settings is open: it may be waiting for a new key.
         foreach (var action in _hotkeys.Poll(_app.Settings.Keybinds, Win32.GameHasFocus() && _screen?.Screen.IsOpen != true))
         {
-            if (action == Keybinds.Rescan)
+            if (action is Keybinds.Rescan or Keybinds.RescanAlternative)
             {
                 StartRescan();
             }

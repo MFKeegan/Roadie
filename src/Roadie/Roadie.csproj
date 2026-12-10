@@ -19,6 +19,8 @@
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
     <GenerateDependencyFile>false</GenerateDependencyFile>
     <DebugType>embedded</DebugType>
+    <!-- Calls into FMOD, the game's audio engine -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- The MelonLoader package asks for unpublished Il2CppInterop CI builds and an old
          Microsoft.Bcl; NuGet picks close versions. They're only compiled against: the game's
          MelonLoader folder provides the real ones. -->
@@ -39,9 +41,11 @@
 
   <!-- Unity API stand-ins (see src/GameApi): compiled against, never shipped -->
   <ItemGroup>
+    <ProjectReference Include="..\GameApi\Il2CppEliteSDF\Il2CppEliteSDF.csproj" Private="false" />
     <ProjectReference Include="..\GameApi\Il2Cppmscorlib\Il2Cppmscorlib.csproj" Private="false" />
     <ProjectReference Include="..\GameApi\UnityEngine.CoreModule\UnityEngine.CoreModule.csproj" Private="false" />
     <ProjectReference Include="..\GameApi\UnityEngine.IMGUIModule\UnityEngine.IMGUIModule.csproj" Private="false" />
+    <ProjectReference Include="..\GameApi\Unity.InputSystem\Unity.InputSystem.csproj" Private="false" />
     <ProjectReference Include="..\GameApi\Unity.TextMeshPro\Unity.TextMeshPro.csproj" Private="false" />
   </ItemGroup>
 

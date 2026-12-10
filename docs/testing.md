@@ -55,7 +55,7 @@ It prints what Roadie reads from each song (instruments, note counts, HOPOs, tap
 
 ### Game API tests
 
-`GameApiTests.cs` checks the parts of `Roadie.dll` that nothing else can: every Unity type and member it references (through the stand-ins in `src/GameApi`) must exist in the game's generated assemblies with the same signature, `Rect` and `Color` must have the game's field layout, the stand-ins' assembly versions must be ones the game has, and every game class, method and property Roadie patches by name (`GameNames`) must exist. It needs a game MelonLoader has run in, found through `local.props` (written by `dev-install.ps1`) or `ROADIE_GAME_DIR`; without one those tests are skipped. One test runs everywhere: the stand-in versions don't follow the release version. Run them after every game update.
+`GameApiTests.cs` checks the parts of `Roadie.dll` that nothing else can: every Unity type and member it references (through the stand-ins in `src/GameApi`) must exist in the game's generated assemblies with the same signature, `Rect`, `Color` and `Vector2` must have the game's field layout, the stand-ins' assembly versions must be ones the game has, and every game method Roadie patches by name (`GameNames`) must exist and take no by-reference parameters (patching those crashes the game). It needs a game MelonLoader has run in, found through `local.props` (written by `dev-install.ps1`) or `ROADIE_GAME_DIR`; without one those tests are skipped. One test runs everywhere: the stand-in versions don't follow the release version. Run them after every game update.
 
 ### Fuzz tests
 
@@ -99,13 +99,23 @@ Manual checklist for each release:
 - [ ] A rescan key changed in `settings.ini` works after a rescan; a bad one is reported in the log
 - [ ] Song folders listed in `settings.ini` are scanned, including folders with non-ASCII names
 - [ ] Rescanning a big library (1,000+ songs) doesn't stall the game (it runs in the background)
-- [ ] **Roadie Settings** is in the main menu between Settings and Quit Game, looks like the other buttons, and the preview panel describes it while it's selected
-- [ ] Roadie Settings opens and closes with a guitar, a gamepad and the keyboard; the game's menu doesn't move or open anything while it's open, or when closing it
+- [ ] **Roadie Settings** is in the main menu between Settings and Quit Game, is purple but otherwise looks like the other buttons, all the buttons fit in the panel, and the preview panel describes it while it's selected
+- [ ] The game stays up for a few minutes at the main menu, with input from the keyboard, a gamepad and a guitar
+- [ ] Roadie Settings opens from the menu, and works and closes with the keyboard; the game's menu doesn't move or open anything while it's open, or when closing it
 - [ ] Song Folders: add a folder with the folder window, change it, remove it (asks first), rescan; song counts and "folder not found" show; `settings.ini` matches
 - [ ] Keybinds: change the rescan key (with Ctrl/Shift/Alt), Esc cancels, Enter is refused with a reason, clear it, put it back, reset all; F7 doesn't fire while the screen is open
+- [ ] Keybinds: the game's keys are listed and match its defaults; a changed guitar, drums or menu key works in the game straight away and after a restart, the old one doesn't, and the game's button hints show it; clear, default and reset all work
+- [ ] Keybinds: an alternative key works alongside the main one, straight away and after a restart, and stops when cleared
+- [ ] Roadie Settings works with only a guitar (strum, Green, Red, Yellow, Blue, Orange; not the Windows folder picker) and with only the mouse (rows, keys, tabs, footer, wheel), and the footer names the buttons of the one used last
+- [ ] With Roadie Settings open, neither the keyboard, the mouse, a gamepad nor a guitar moves or presses anything behind it
 - [ ] Roadie Settings looks right at 1280x720, 1920x1080 and 2560x1440, and in windowed mode
-- [ ] Custom songs appear in the song list (once implemented)
-- [ ] A custom song plays with correct audio and chart sync (once implemented)
+- [ ] Updates: a release build older than the latest release says so in the log, the main menu and Roadie Settings; **Get Roadie** opens the download page; with the check off, or without internet, the game starts normally
+- [ ] Custom songs appear in Quickplay's song list with their details, album art and preview, next to the game's own songs; every sort order, the filters and searching work, and genre names are readable
+- [ ] After a rescan, opening Quickplay's song list again shows the changes, without a restart
+- [ ] A custom song plays on guitar, bass and drums with correct audio and chart sync, also after pausing, restarting and in practice mode; the results screen shows and leads back to the list
+- [ ] A song with split drum stems, and one over 10 minutes, stay in sync to the end
+- [ ] The log says the game is offline when a custom song starts and back online when it ends, including after quitting halfway; one of the game's own songs works normally afterwards
+- [ ] Custom songs aren't listed in online rooms
 - [ ] The game still works normally with Roadie installed and no songs
 - [ ] Online (once implemented): two players with the same custom song can play it together
 - [ ] Online (once implemented): a player missing the song gets a clear message, not a crash or desync

@@ -17,6 +17,9 @@ public class Object : Il2CppSystem.Object
     {
     }
 
+    /// <summary>False once Unity has destroyed the object.</summary>
+    public static implicit operator bool(Object exists) => throw null;
+
     public string name { get => throw null; set => throw null; }
 
     public HideFlags hideFlags { get => throw null; set => throw null; }
@@ -69,6 +72,8 @@ public class Transform : Component
     }
 
     public Transform parent => throw null;
+
+    public Vector3 localPosition { get => throw null; set => throw null; }
 
     public int childCount => throw null;
 
@@ -125,6 +130,21 @@ public struct Rect
     public float m_Height;
 
     public Rect(float x, float y, float width, float height) => throw null;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+public struct Vector3
+{
+    public float x;
+    public float y;
+    public float z;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+public struct Vector2
+{
+    public float x;
+    public float y;
 }
 
 [StructLayout(LayoutKind.Sequential)]

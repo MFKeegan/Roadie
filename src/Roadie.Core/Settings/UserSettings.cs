@@ -16,8 +16,11 @@ public sealed record SongFolder(int Id, string Path);
 /// 1 = D:\Clone Hero\Songs
 /// [keybinds]
 /// rescan = F7
+/// [game keybinds]
+/// FiveFretGuitar/Green/1 = A
 /// [general]
 /// debug = false
+/// check_for_updates = true
 /// </code></summary>
 public sealed class UserSettings
 {
@@ -28,19 +31,34 @@ public sealed class UserSettings
         "; You can also edit it by hand, then rescan in the game (F7) to apply.\n" +
         "; [folders]: <id> = <full path to a songs folder>\n" +
         "; [keybinds]: <action> = <key>, like F7 or Ctrl+Shift+R; leave it empty for no key\n" +
-        "; [general]: debug = true logs more detail\n";
+        "; [game keybinds]: the game's own controls you changed, easiest to set in the game\n" +
+        "; [general]: debug = true logs more detail; check_for_updates = false\n" +
+        ";   stops Roadie asking GitHub for a newer version when the game starts\n";
 
     public List<SongFolder> Folders { get; } = new();
 
     public Keybinds Keybinds { get; private set; } = new();
 
+    /// <summary>The game controls the player gave another key: the binding's id (see
+    /// <see cref="GameBinding.Id"/>) and the key's name, or empty for no key. Alternative keys
+    /// are here too (<see cref="GameBinding.AlternativeId"/>).</summary>
+    public SortedDictionary<string, string> GameKeys { get; } = new(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>Extra logging.</summary>
     public bool Debug { get; set; }
 
+    /// <summary>Look for a newer Roadie when the game starts.</summary>
+    public bool CheckForUpdates { get; set; } = true;
+
     public UserSettings Copy()
     {
-        var copy = new UserSettings { Keybinds = Keybinds.Copy(), Debug = Debug };
+        var copy = new UserSettings { Keybinds = Keybinds.Copy(), Debug = Debug, CheckForUpdates = CheckForUpdates };
         copy.Folders.AddRange(Folders);
+        foreach (var (id, key) in GameKeys)
+        {
+            copy.GameKeys[id] = key;
+        }
+
         return copy;
     }
 
@@ -176,10 +194,31 @@ public sealed class UserSettings
             }
         }
 
+        foreach (var (id, value) in ini.Section("game keybinds") ?? new Dictionary<string, string>())
+        {
+            if (!GameBinding.IsId(id))
+            {
+                problems.Add($"[game keybinds] '{id}' is not a game control");
+            }
+            else if (value.Length > 0 && Input.GameKeys.Find(value) == null)
+            {
+                problems.Add($"[game keybinds] {id} = {value}: '{value}' isn't a key Roadie knows; using the game's key");
+            }
+            else
+            {
+                settings.GameKeys[id] = value.Length == 0 ? value : Input.GameKeys.Find(value)!.Name;
+            }
+        }
+
         var general = ini.Section("general");
         if (general != null && general.TryGetValue("debug", out var debug))
         {
-            settings.Debug = debug.ToLowerInvariant() is "true" or "1" or "yes" or "on";
+            settings.Debug = IsOn(debug);
+        }
+
+        if (general != null && general.TryGetValue("check_for_updates", out var updates))
+        {
+            settings.CheckForUpdates = IsOn(updates);
         }
 
         problems.Sort(StringComparer.Ordinal);
@@ -201,7 +240,14 @@ public sealed class UserSettings
             sb.Append(action.Id).Append(" = ").Append(Keybinds.Get(action.Id)?.ToString() ?? string.Empty).Append('\n');
         }
 
+        sb.Append("\n[game keybinds]\n");
+        foreach (var (id, key) in GameKeys)
+        {
+            sb.Append(id).Append(" = ").Append(key).Append('\n');
+        }
+
         sb.Append("\n[general]\n").Append("debug = ").Append(Debug ? "true" : "false").Append('\n');
+        sb.Append("check_for_updates = ").Append(CheckForUpdates ? "true" : "false").Append('\n');
         return sb.ToString();
     }
 
@@ -241,6 +287,8 @@ public sealed class UserSettings
             return "could not save " + path + ": " + e.Message;
         }
     }
+
+    private static bool IsOn(string value) => value.ToLowerInvariant() is "true" or "1" or "yes" or "on";
 
     private static string NoFolder(int id) => "no song folder with id " + id.ToString(CultureInfo.InvariantCulture);
 

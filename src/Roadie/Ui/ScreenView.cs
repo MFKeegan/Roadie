@@ -11,8 +11,13 @@ internal sealed class ScreenView
     private const float Height = 1080f;
     private const float PanelW = 1160f;
     private const float PanelH = 800f;
-    private const float RowH = 76f;
-    private const int VisibleRows = 6;
+    private const float RowsH = 500f;
+
+    // Keybind columns, measured from the right edge of the row
+    private const float KeyW = 220f;
+    private const float AlternativeX = KeyW + 8;
+    private const float KeyX = AlternativeX + KeyW + 12;
+    private const float DefaultX = KeyX + 230;
 
     private static readonly Color White = new(1f, 1f, 1f, 1f);
     private static readonly Color Dim = new(0.62f, 0.66f, 0.74f, 1f);
@@ -22,13 +27,28 @@ internal sealed class ScreenView
 
     private readonly Dictionary<string, Texture2D> _textures = new();
     private readonly Dictionary<(int Size, int Color), GUIStyle> _styles = new();
+    private readonly ScreenTargets _targets = new();
+    private readonly ScreenScroll _scroll = new();
+    private ScreenTarget? _hovered;
     private float _scale;
     private float _left;
     private float _top;
 
-    public void Draw(RoadieScreen screen, bool rescanning)
+    /// <summary>What's at a point in the window, given from 0 to 1.</summary>
+    public ScreenTarget? At((float X, float Y)? mouse) =>
+        mouse is { } m && _scale > 0
+            ? _targets.At(((m.X * Screen.width) - _left) / _scale, ((m.Y * Screen.height) - _top) / _scale)
+            : null;
+
+    public void Scroll(int rows) => _scroll.By(rows);
+
+    /// <param name="hovered">What the mouse is over.</param>
+    /// <param name="controller">A guitar or gamepad was used last, so the footer names its buttons.</param>
+    public void Draw(RoadieScreen screen, bool rescanning, ScreenTarget? hovered, bool controller)
     {
         Layout();
+        _targets.Clear();
+        _hovered = hovered;
 
         Fill(0, 0, Width, Height, "dim", new Color(0f, 0f, 0f, 0.72f));
         var x = (Width - PanelW) / 2;
@@ -45,35 +65,34 @@ internal sealed class ScreenView
         {
             var name = RoadieScreen.TabName(tab).ToUpperInvariant();
             var active = tab == screen.Tab;
-            var w = (name.Length * 15f) + 24;
-            Text(tabX, y + 96, w, name, 26, active ? White : Dim);
+            var w = TextWidth(name, 26);
+            Text(tabX, y + 96, w + 4, name, 26, active || _hovered == new TabTarget(tab) ? White : Dim);
+            _targets.Add(tabX - 12, y + 86, w + 24, 56, new TabTarget(tab));
             if (active)
             {
-                Fill(tabX, y + 132, w - 24, 3, "accent", Accent);
+                Fill(tabX, y + 132, w, 3, "accent", Accent);
             }
 
-            tabX += w + 28;
+            tabX += w + 40;
         }
 
-        // Rows
+        // Rows: the keybind list is long, so its rows are shorter
         var rows = screen.Rows;
-        var first = Math.Clamp(screen.Selected - (VisibleRows / 2), 0, Math.Max(0, rows.Count - VisibleRows));
-        var rowY = y + 160;
-        var rowW = PanelW - 80;
-        for (var i = first; i < Math.Min(rows.Count, first + VisibleRows); i++)
+        var rowH = screen.Tab == ScreenTab.Keybinds ? 50f : 76f;
+        var visible = (int)(RowsH / rowH);
+        _scroll.Update(screen.Tab, screen.Selected, rows.Count, visible);
+        var first = _scroll.First;
+        var top = y + 160;
+        for (var i = first; i < Math.Min(rows.Count, first + visible); i++)
         {
-            DrawRow(x + 40, rowY, rowW, rows[i], i == screen.Selected);
-            rowY += RowH;
+            DrawRow(x + 40, top + ((i - first) * rowH), PanelW - 80, rowH - 6, rows[i], i, i == screen.Selected, screen.OnAlternative);
         }
 
-        if (first > 0)
+        if (rows.Count > visible)
         {
-            Text(x + PanelW - 200, y + 136, 160, "(more above)", 18, Dim);
-        }
-
-        if (first + VisibleRows < rows.Count)
-        {
-            Text(x + PanelW - 200, y + 160 + (VisibleRows * RowH) - 4, 160, "(more below)", 18, Dim);
+            var barH = visible * rowH;
+            Fill(x + PanelW - 26, top, 6, barH, "row", new Color(1f, 1f, 1f, 0.04f));
+            Fill(x + PanelW - 26, top + (barH * first / rows.Count), 6, barH * visible / rows.Count, "accent", Accent);
         }
 
         // Message
@@ -91,57 +110,102 @@ internal sealed class ScreenView
 
         // Footer
         Fill(x + 40, y + PanelH - 64, PanelW - 80, 1, "line", new Color(1f, 1f, 1f, 0.12f));
-        Text(x + 40, y + PanelH - 50, PanelW - 80, Hints(screen), 20, Dim);
+        DrawHints(x + 40, y + PanelH - 50, screen, controller);
     }
 
-    private static string Hints(RoadieScreen screen)
+    private void DrawHints(float x, float y, RoadieScreen screen, bool controller)
     {
-        var parts = new List<string>();
         if (screen.Request == null)
         {
-            parts.Add("[Up/Down] Move");
+            x = DrawHint(x, y, controller ? "[Strum] Move" : "[Up/Down] Move", null);
         }
 
         foreach (var hint in screen.Hints)
         {
-            parts.Add(hint.Button switch
-            {
-                ScreenButton.Left or ScreenButton.Right => "[Left/Right] " + hint.Label,
-                _ => "[" + ScreenInput.KeyName(hint.Button) + " / " + ScreenInput.GameName(hint.Button) + "] " + hint.Label,
-            });
+            // Right goes through a keybind's keys before it switches tabs.
+            var button = hint.Button == ScreenButton.Left ? ScreenButton.Right : hint.Button;
+            x = DrawHint(x, y, "[" + ScreenInput.ButtonName(button, controller) + "] " + hint.Label, new ButtonTarget(button));
         }
-
-        return string.Join("    ", parts);
     }
 
-    private void DrawRow(float x, float y, float w, ScreenRow row, bool selected)
+    private float DrawHint(float x, float y, string text, ScreenTarget? target)
     {
-        var h = RowH - 8;
+        var w = TextWidth(text, 20);
+        if (target != null)
+        {
+            _targets.Add(x - 10, y - 8, w + 20, 46, target);
+        }
+
+        Text(x, y, w + 4, text, 20, target != null && target == _hovered ? White : Dim);
+        return x + w + 26;
+    }
+
+    private void DrawRow(float x, float y, float w, float h, ScreenRow row, int index, bool selected, bool onAlternative)
+    {
+        if (row.Kind == RowKind.Header)
+        {
+            Text(x, y + h - 32, w, row.Text.ToUpperInvariant(), 20, Accent);
+            Text(x + w - AlternativeX + 12, y + h - 30, KeyW, "ALTERNATIVE", 16, Dim);
+            return;
+        }
+
+        _targets.Add(x, y, w, h, new RowTarget(index));
         if (selected)
         {
             Fill(x, y, w, h, "selected", new Color(0.13f, 0.15f, 0.36f, 1f));
             Fill(x, y, 5, h, "accent", Accent);
+        }
+        else if (_hovered is RowTarget hovered && hovered.Row == index)
+        {
+            Fill(x, y, w, h, "hovered", new Color(1f, 1f, 1f, 0.1f));
         }
         else
         {
             Fill(x, y, w, h, "row", new Color(1f, 1f, 1f, 0.04f));
         }
 
-        var valueW = row.Value == null ? 0f : 260f;
-        var textChars = (int)((w - 48 - valueW) / 13f);
+        // A keybind's key goes on the right, with its usual key beside it if it was changed;
+        // a folder's song count goes under its path.
+        var keybind = row.Value != null;
+        var textW = w - 48 - (keybind ? DefaultX : 0f);
         var text = row.Kind == RowKind.AddFolder ? "+  " + row.Text : row.Text;
+        var textY = keybind || row.Detail == null ? y + ((h - 32) / 2) : y + 8;
+        Text(x + 24, textY, textW, ScreenText.Middle(text, (int)(textW / 13f)), 26, selected ? White : new Color(0.86f, 0.88f, 0.92f, 1f));
 
-        Text(x + 24, y + 8, w - 48 - valueW, ScreenText.Middle(text, textChars), 26, selected ? White : new Color(0.86f, 0.88f, 0.92f, 1f));
-        if (row.Detail != null)
+        if (keybind)
         {
-            Text(x + 24, y + 40, w - 48 - valueW, ScreenText.Middle(row.Detail, (int)((w - 48 - valueW) / 9.5f)), 18, row.Problem ? ErrorRed : Dim);
+            DrawKey(x + w - KeyX, y, h, row.Value!, selected && !onAlternative, new RowTarget(index, false));
+            if (row.Alternative != null)
+            {
+                DrawKey(x + w - AlternativeX, y, h, row.Alternative, selected && onAlternative, new RowTarget(index, true));
+            }
+
+            if (row.Detail != null)
+            {
+                Text(x + w - DefaultX, y + ((h - 22) / 2), 220, row.Detail, 18, Dim);
+            }
+        }
+        else if (row.Detail != null)
+        {
+            Text(x + 24, y + 42, textW, ScreenText.Middle(row.Detail, (int)(textW / 9.5f)), 18, row.Problem ? ErrorRed : Dim);
+        }
+    }
+
+    private void DrawKey(float x, float y, float h, string key, bool selected, ScreenTarget target)
+    {
+        _targets.Add(x, y, KeyW, h, target);
+        if (selected)
+        {
+            Fill(x - 2, y + 3, KeyW + 4, h - 6, "accent", Accent);
+            Fill(x, y + 5, KeyW, h - 10, "selectedkey", new Color(0.04f, 0.05f, 0.12f, 1f));
+        }
+        else
+        {
+            var hovered = target == _hovered;
+            Fill(x, y + 5, KeyW, h - 10, hovered ? "hoveredkey" : "key", hovered ? new Color(0.1f, 0.13f, 0.28f, 1f) : new Color(0f, 0f, 0f, 0.45f));
         }
 
-        if (row.Value != null)
-        {
-            Fill(x + w - valueW - 16, y + 12, valueW, h - 24, "key", new Color(0f, 0f, 0f, 0.45f));
-            Text(x + w - valueW, y + 18, valueW - 32, row.Value, 26, row.Value == "None" ? Dim : Accent);
-        }
+        Text(x + 12, y + ((h - 29) / 2), KeyW - 20, key, 24, key == "None" ? Dim : Accent);
     }
 
     private void Layout()
@@ -176,7 +240,12 @@ internal sealed class ScreenView
         GUI.DrawTexture(At(x, y, w, h), texture);
     }
 
-    private void Text(float x, float y, float w, string text, int size, Color color)
+    private void Text(float x, float y, float w, string text, int size, Color color) =>
+        GUI.Label(At(x, y, w, size * 1.6f), text, Style(size, color));
+
+    private float TextWidth(string text, int size) => Style(size, White).CalcSize(new GUIContent(text)).x / _scale;
+
+    private GUIStyle Style(int size, Color color)
     {
         var key = (size, ColorKey(color));
         if (!_styles.TryGetValue(key, out var style) || style.WasCollected)
@@ -191,7 +260,7 @@ internal sealed class ScreenView
             _styles[key] = style;
         }
 
-        GUI.Label(At(x, y, w, size * 1.6f), text, style);
+        return style;
     }
 
     private static int ColorKey(Color c) =>

@@ -1,44 +1,61 @@
 using System.Diagnostics;
-using System.Reflection;
 using Roadie.Input;
 using Roadie.Menus;
+using Roadie.Updates;
 
 namespace Roadie.Ui;
 
-/// <summary>Runs the Roadie screen in the game: feeds it input, carries out what it asks
-/// for (folder picker, key capture, rescans) and draws it. Everything it calls into the
-/// game for happens on the game's main thread (from OnUpdate, OnGUI and Harmony patches).</summary>
+/// <summary>Runs the Roadie screen in the game: feeds it keys, guitar and gamepad buttons and
+/// mouse clicks, carries out what it asks for (folder picker, key capture, rescans, update
+/// checks) and draws it. Everything it calls into the game for happens on the game's main thread (from OnUpdate, OnGUI and Harmony patches).</summary>
 internal sealed class ScreenController
 {
-    /// <summary>After the screen closes, the game's menus stay blocked this long, so letting
-    /// go of the button that closed it doesn't also press something in the game.</summary>
-    private const double CloseGraceSeconds = 0.35;
+    /// <summary>After the screen closes, the game's menus stay blocked until its keys are let
+    /// go and then this long, so the key that closed it doesn't also do something in the game.</summary>
+    private const double CloseGraceSeconds = 0.2;
+
+    /// <summary>Holding Up or Down keeps moving: the keybind list is long.</summary>
+    private const double RepeatDelaySeconds = 0.4;
+    private const double RepeatSeconds = 0.06;
 
     private readonly ILog _log;
     private readonly SettingsMenu _settings;
+    private readonly UpdateChecker _updates;
     private readonly ScreenView _view = new();
-    private readonly ScreenInput _input = new();
     private readonly FolderPicker _picker;
     private readonly Stopwatch _clock = Stopwatch.StartNew();
-    private readonly Dictionary<int, bool> _keysDown = new();
-    private readonly Dictionary<Type, (PropertyInfo Action, PropertyInfo State, PropertyInfo Time)?> _inputProperties = new();
+    private readonly Dictionary<string, bool> _down = new();
+    private readonly ControllerInput _controller;
     private KeyCapture? _capture;
+    private GameKeyCapture? _gameCapture;
+    private string? _held;
+    private double _repeatAt;
     private Task<MenuResult>? _rescan;
+    private Task<MenuResult>? _updateCheck;
     private double _closedAt = double.NegativeInfinity;
-    private bool _warnedInput;
+    private bool _releasing;
+    private bool _mouseDown;
+    private bool _wasFocused;
+    private bool _usedController;
+    private ScreenTarget? _hovered;
 
-    public ScreenController(RoadieScreen screen, SettingsMenu settings, ILog log)
+    public ScreenController(RoadieScreen screen, SettingsMenu settings, UpdateChecker updates, ILog log)
     {
         Screen = screen;
         _settings = settings;
+        _updates = updates;
         _log = log;
         _picker = new FolderPicker(log);
+        _controller = new ControllerInput(log);
     }
 
     public RoadieScreen Screen { get; }
 
+    /// <summary>Takes the game's controls, so guitars and gamepads work on the screen.</summary>
+    public void SetGameControls(string json) => _controller.Load(json);
+
     /// <summary>Whether the game's menus should ignore input right now.</summary>
-    public bool BlocksGameInput => Screen.IsOpen || Now - _closedAt < CloseGraceSeconds;
+    public bool BlocksGameInput => Screen.IsOpen || _releasing || Now - _closedAt < CloseGraceSeconds;
 
     private double Now => _clock.Elapsed.TotalSeconds;
 
@@ -50,26 +67,26 @@ internal sealed class ScreenController
         }
 
         Screen.Open();
+        _capture = null;
+        _gameCapture = null;
         RememberKeys(); // the key that opened the screen isn't a press on it
         _log.Debug("Roadie Settings opened");
     }
 
-    /// <summary>One of the game's menu inputs (a MenuInput object) while the screen is open.</summary>
-    public void OnGameInput(object? menuInput)
+    public void Update()
     {
-        if (!Screen.IsOpen || menuInput == null || ReadInput(menuInput) is not { } input)
+        if (!Screen.IsOpen)
         {
+            if (_releasing)
+            {
+                _closedAt = Now;
+                _releasing = Win32.GameHasFocus() && (Win32.IsMouseDown() || Inputs().Any(i => i.Down));
+            }
+
             return;
         }
 
-        if (_input.Game(input.Action, input.State, input.Time, Now) is { } button)
-        {
-            Press(button);
-        }
-    }
-
-    public void Update()
-    {
+        PollMouse();
         if (!Screen.IsOpen)
         {
             return;
@@ -85,6 +102,20 @@ internal sealed class ScreenController
                 else if (_picker.TryFinish(out var path))
                 {
                     Screen.FolderPicked(path);
+                    RememberKeys();
+                }
+
+                return;
+            case CaptureKeyRequest when ControllerPressed(ScreenButton.Back):
+                Screen.CancelCapture();
+                StopCapture();
+                return;
+            case CaptureKeyRequest { Game: true }:
+                _gameCapture ??= new GameKeyCapture(Win32.IsKeyDown);
+                if (Win32.GameHasFocus() && _gameCapture.Poll() is CaptureState.Done or CaptureState.Cancelled)
+                {
+                    Screen.GameKeyCaptured(_gameCapture.Key);
+                    _gameCapture = null;
                     RememberKeys();
                 }
 
@@ -116,93 +147,148 @@ internal sealed class ScreenController
                 }
 
                 return;
+            case CheckForUpdatesRequest:
+                _updateCheck ??= Task.Run(_updates.Check);
+                if (_updateCheck.IsCompleted)
+                {
+                    Screen.UpdatesChecked(_updateCheck.IsCompletedSuccessfully
+                        ? _updateCheck.Result
+                        : MenuResult.Failed("Couldn't check for updates: " + _updateCheck.Exception?.GetBaseException().Message));
+                    _updateCheck = null;
+                    RememberKeys();
+                }
+
+                return;
+            case OpenPageRequest page:
+                Screen.PageOpened(Web.Open(page.Url));
+                RememberKeys();
+                return;
         }
 
-        PollKeyboard();
+        PollButtons();
     }
 
     public void Draw()
     {
         if (Screen.IsOpen)
         {
-            _view.Draw(Screen, _rescan != null);
+            _view.Draw(Screen, _rescan != null, _hovered, _usedController);
         }
     }
 
-    private void Press(ScreenButton button)
+    /// <summary>Everything that presses a button on the screen.</summary>
+    private IEnumerable<(string Id, ScreenButton Button, bool Controller, bool Down)> Inputs()
     {
-        Screen.Handle(button);
+        foreach (var (key, button) in ScreenInput.KeyboardKeys)
+        {
+            yield return ("key " + key, button, false, Win32.IsKeyDown(Keys.VirtualKey(key)));
+        }
+
+        foreach (var (action, button) in ScreenInput.ControllerActions)
+        {
+            yield return ("controller " + action, button, true, _controller.IsDown(action));
+        }
+    }
+
+    private void PollButtons()
+    {
+        var focused = Win32.GameHasFocus();
+        foreach (var (id, button, controller, isDown) in Inputs())
+        {
+            var down = focused && isDown;
+            var wasDown = _down.TryGetValue(id, out var d) && d;
+            _down[id] = down;
+            var repeat = down && wasDown && id == _held && Now >= _repeatAt;
+            if (down && !wasDown)
+            {
+                _held = button is ScreenButton.Up or ScreenButton.Down ? id : null;
+                _repeatAt = Now + RepeatDelaySeconds;
+                _usedController = controller;
+            }
+            else if (repeat)
+            {
+                _repeatAt = Now + RepeatSeconds;
+            }
+
+            if (((down && !wasDown) || repeat) && Screen.IsOpen && Screen.Request == null)
+            {
+                Screen.Handle(button);
+                AfterInput();
+            }
+        }
+    }
+
+    /// <summary>Whether a controller button was just pressed, while the screen waits for a key
+    /// and <see cref="PollButtons"/> isn't called.</summary>
+    private bool ControllerPressed(ScreenButton button)
+    {
+        var pressed = false;
+        foreach (var (id, _, _, down) in Inputs().Where(i => i.Controller && i.Button == button))
+        {
+            pressed |= down && !(_down.TryGetValue(id, out var d) && d) && Win32.GameHasFocus();
+            _down[id] = down;
+        }
+
+        return pressed;
+    }
+
+    private void PollMouse()
+    {
+        var focused = Win32.GameHasFocus();
+        var down = Win32.IsMouseDown();
+
+        // The click that brings the game's window to the front only does that.
+        var clicked = down && !_mouseDown && focused && _wasFocused;
+        _mouseDown = down;
+        _wasFocused = focused;
+        _hovered = focused ? _view.At(Win32.Mouse()) : null;
+        if (focused)
+        {
+            _view.Scroll((_controller.IsDown(ScreenInput.ScrollDown) ? 1 : 0) - (_controller.IsDown(ScreenInput.ScrollUp) ? 1 : 0));
+        }
+
+        if (!clicked || _hovered == null)
+        {
+            return;
+        }
+
+        _usedController = false;
+        var capturing = Screen.Request is CaptureKeyRequest;
+        Screen.Click(_hovered);
+        if (capturing && Screen.Request == null)
+        {
+            StopCapture();
+        }
+
+        AfterInput();
+    }
+
+    private void StopCapture()
+    {
+        _capture = null;
+        _gameCapture = null;
+        RememberKeys();
+    }
+
+    private void AfterInput()
+    {
         if (!Screen.IsOpen)
         {
             _closedAt = Now;
+            _releasing = true;
             _log.Debug("Roadie Settings closed");
         }
     }
 
-    private void PollKeyboard()
-    {
-        var focused = Win32.GameHasFocus();
-        foreach (var (key, button) in ScreenInput.KeyboardKeys)
-        {
-            var code = Keys.VirtualKey(key);
-            var down = focused && Win32.IsKeyDown(code);
-            var wasDown = _keysDown.TryGetValue(code, out var d) && d;
-            _keysDown[code] = down;
-            if (down && !wasDown && Screen.IsOpen && _input.Keyboard(button, Now) is { } b)
-            {
-                Press(b);
-            }
-        }
-    }
-
+    /// <summary>Whatever is held now isn't a press until it's let go.</summary>
     private void RememberKeys()
     {
-        foreach (var (key, _) in ScreenInput.KeyboardKeys)
+        _held = null;
+        _hovered = null;
+        _mouseDown = Win32.IsMouseDown();
+        foreach (var (id, _, _, down) in Inputs())
         {
-            var code = Keys.VirtualKey(key);
-            _keysDown[code] = Win32.IsKeyDown(code);
+            _down[id] = down;
         }
-    }
-
-    private (string Action, string State, double Time)? ReadInput(object menuInput)
-    {
-        var type = menuInput.GetType();
-        if (!_inputProperties.TryGetValue(type, out var props))
-        {
-            var action = type.GetProperty(GameNames.MenuInputProperties[0]);
-            var state = type.GetProperty(GameNames.MenuInputProperties[1]);
-            var time = type.GetProperty(GameNames.MenuInputProperties[2]);
-            props = action != null && state != null && time != null ? (action, state, time) : null;
-            _inputProperties[type] = props;
-        }
-
-        try
-        {
-            if (props is { } p)
-            {
-                return (
-                    p.Action.GetValue(menuInput)?.ToString() ?? string.Empty,
-                    p.State.GetValue(menuInput)?.ToString() ?? string.Empty,
-                    Convert.ToDouble(p.Time.GetValue(menuInput), System.Globalization.CultureInfo.InvariantCulture));
-            }
-        }
-        catch (Exception e) when (!_warnedInput)
-        {
-            _log.Warn("Can't read the game's menu input: " + e.Message);
-            _warnedInput = true;
-            return null;
-        }
-        catch (Exception)
-        {
-            return null;
-        }
-
-        if (!_warnedInput)
-        {
-            _log.Warn("Can't read the game's menu input (" + type.FullName + "): use the keyboard in Roadie Settings");
-            _warnedInput = true;
-        }
-
-        return null;
     }
 }
