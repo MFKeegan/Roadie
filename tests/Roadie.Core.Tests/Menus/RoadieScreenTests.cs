@@ -112,7 +112,7 @@ public class RoadieScreenTests
         Assert.Equal(ScreenTab.Updates, _screen.Tab);
         Press(ScreenButton.Right);
         Assert.Equal(ScreenTab.SongFolders, _screen.Tab);
-        Assert.Equal(new[] { "Song Folders", "Keybinds", "Updates" }, RoadieScreen.Tabs.Select(RoadieScreen.TabName));
+        Assert.Equal(new[] { "Song Folders", "Keybinds", "Display", "Updates" }, RoadieScreen.Tabs.Select(RoadieScreen.TabName));
     }
 
     [Fact]
@@ -393,7 +393,7 @@ public class RoadieScreenTests
         Press(ScreenButton.Left);
         Assert.False(_screen.OnAlternative);
         Press(ScreenButton.Right, ScreenButton.Right);
-        Assert.Equal(ScreenTab.Updates, _screen.Tab);
+        Assert.Equal(ScreenTab.Display, _screen.Tab);
         Assert.False(_screen.OnAlternative);
     }
 
@@ -582,6 +582,35 @@ public class RoadieScreenTests
         Assert.Equal("Roadie 2.0.0 is out.", _screen.UpdateNotice);
         _screen.Open();
         Assert.Equal("Roadie 2.0.0 is out. See the Updates tab.", _screen.Message);
+    }
+
+    [Fact]
+    public void Turns_the_fps_counter_on_and_off()
+    {
+        _screen.Open();
+        Assert.True(_screen.Click(new TabTarget(ScreenTab.Display)));
+        Assert.Equal(("FPS counter", "Off"), (_screen.SelectedRow.Text, _screen.SelectedRow.Detail));
+        Assert.Contains(new ScreenHint(ScreenButton.Select, "Turn on"), _screen.Hints);
+        Press(ScreenButton.Select);
+        Assert.Equal("On", _screen.SelectedRow.Detail);
+        Assert.True(_app.Settings.ShowFps);
+        Assert.Equal("FPS counter on", _screen.Message);
+        Assert.Contains("show_fps = true\n", SettingsFile, StringComparison.Ordinal);
+        Assert.Contains(new ScreenHint(ScreenButton.Select, "Turn off"), _screen.Hints);
+        Press(ScreenButton.Select);
+        Assert.False(_app.Settings.ShowFps);
+        Assert.Contains("show_fps = false\n", SettingsFile, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_fps_counter_stays_off_if_settings_cant_be_saved()
+    {
+        _fs.Failures[_app.SettingsPath] = new IOException("disk full");
+        _screen.Open();
+        _screen.Click(new TabTarget(ScreenTab.Display));
+        Press(ScreenButton.Select);
+        Assert.True(_screen.MessageIsError);
+        Assert.False(_app.Settings.ShowFps);
     }
 
     [Fact]

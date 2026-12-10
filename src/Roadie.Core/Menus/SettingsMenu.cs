@@ -62,17 +62,26 @@ public sealed class SettingsMenu
     /// <summary>Whether Roadie looks for a newer version when the game starts.</summary>
     public bool ChecksForUpdates => _app.Settings.CheckForUpdates;
 
-    public MenuResult SetChecksForUpdates(bool on)
+    public MenuResult SetChecksForUpdates(bool on) =>
+        Change(s => s.CheckForUpdates = on, on ? "Roadie will check for updates when the game starts" : "Roadie won't check for updates on its own");
+
+    /// <summary>Whether the FPS counter is on.</summary>
+    public bool ShowsFps => _app.Settings.ShowFps;
+
+    public MenuResult SetShowsFps(bool on) => Change(s => s.ShowFps = on, on ? "FPS counter on" : "FPS counter off");
+
+    /// <summary>Changes a copy of the settings and keeps it only if it saves.</summary>
+    private MenuResult Change(Action<UserSettings> edit, string message)
     {
         var copy = _app.Settings.Copy();
-        copy.CheckForUpdates = on;
+        edit(copy);
         if (_app.SaveSettings(copy) is { } error)
         {
             return MenuResult.Failed(error);
         }
 
         _app.Settings = copy;
-        return new MenuResult(true, on ? "Roadie will check for updates when the game starts" : "Roadie won't check for updates on its own");
+        return new MenuResult(true, message);
     }
 
     /// <summary>Changes a copy of the settings and keeps it only if it saves.</summary>

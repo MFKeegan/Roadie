@@ -23,10 +23,11 @@ The folder's path inside `Songs` is the song's ID on your PC.
 
 ## Roadie Settings
 
-Roadie adds **Roadie Settings** to the game's main menu, between Settings and Quit Game. It has three tabs:
+Roadie adds **Roadie Settings** to the game's main menu, between Settings and Quit Game. It has four tabs:
 
 - **Song Folders**: Roadie's own `Songs` folder, then your other song folders with how many songs each one has (or why it can't be scanned). Choose **Add a song folder** to pick one in a Windows folder window, choose a folder to change it, or remove it (your songs stay where they are). Choose **Rescan songs** after adding, changing or removing songs.
 - **Keybinds**: Roadie's keys, then every keyboard key the game uses (menus, guitar, drums and so on). Choose one and press the new key, or clear it, or put it back to its usual key. If another control in the same group already has that key, the two swap. Roadie's own keys can also use Ctrl, Shift or Alt with another key. Every key can also have an alternative, which is empty until you set it: press Right to get to that column. Guitars, gamepads and MIDI drums aren't listed.
+- **Display**: turns the **FPS counter** on or off (`show_fps` under `[general]` in `settings.ini`). It shows in the top left corner and is off until you turn it on.
 - **Updates**: your version of Roadie, and whether there's a newer one. **Check for updates** asks GitHub now; **Check when the game starts** turns the automatic check on or off (`check_for_updates` under `[general]` in `settings.ini`). If there's a newer version, **Get Roadie** opens its download page in your browser. Roadie never installs anything itself.
 
 Once it's open, use the keyboard, a guitar or the mouse:

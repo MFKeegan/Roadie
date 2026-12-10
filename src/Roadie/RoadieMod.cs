@@ -15,10 +15,12 @@ namespace Roadie;
 /// game lives in Roadie.Core.</summary>
 public sealed class RoadieMod : MelonMod
 {
+    private readonly FpsOverlay _fps = new();
     private RoadieApp? _app;
     private HotkeyWatcher? _hotkeys;
     private ScreenController? _screen;
     private Task? _scan;
+    private bool _fpsFailed;
 
     internal RoadieApp App => _app ?? throw new InvalidOperationException("Roadie hasn't started yet");
 
@@ -57,6 +59,7 @@ public sealed class RoadieMod : MelonMod
             return;
         }
 
+        _fps.Update(_app.Settings.ShowFps && !_fpsFailed);
         try
         {
             _screen?.Update();
@@ -97,6 +100,21 @@ public sealed class RoadieMod : MelonMod
         {
             LoggerInstance.Error("Couldn't draw Roadie Settings: " + e);
             _screen?.Screen.Close();
+        }
+
+        if (_fpsFailed)
+        {
+            return;
+        }
+
+        try
+        {
+            _fps.Draw();
+        }
+        catch (Exception e)
+        {
+            _fpsFailed = true; // or it would log this every frame
+            LoggerInstance.Error("Couldn't draw the FPS counter: " + e);
         }
     }
 
