@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Everything that doesn't need the game: song folders, settings, song.ini,
+    notes.chart and notes.mid parsing. The mod (src/Roadie) compiles these same
+    files into Roadie.dll, so players get one file; this project exists so the
+    tests and tools can use the code without MelonLoader.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <RootNamespace>Roadie</RootNamespace>
+    <AssemblyName>Roadie.Core</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Roadie.Core.Tests" />
+  </ItemGroup>
+</Project>

@@ -2,17 +2,19 @@
 ; which stages the files and passes these defines:
 ;   AppVersion      e.g. 0.1.0
 ;   NumericVersion  e.g. 0.1.0.0
-;   StageDir        folder with ue4ss\ (UE4SS only) and roadie\ (the mod)
+;   StageDir        folder with melonloader\ (MelonLoader only) and roadie\
+;                   (Mods\Roadie.dll and UserData\Roadie\...), both laid out
+;                   as in the game folder
 ;   OutputDir       where Roadie-Setup-<version>.exe goes
 ;   TestBuild       (optional) separate AppId, no Add/Remove Programs entry
 ;
 ; What it does:
 ; - Finds Stage Tour (Steam, then Epic) and installs into the folder that has
-;   the game's -Win64-Shipping.exe.
-; - Installs UE4SS only if it isn't already there; never overwrites an
-;   existing UE4SS or someone else's dwmapi.dll.
-; - Keeps players' songs and config.lua edits on upgrade; uninstalling never
-;   deletes songs.
+;   StageTour.exe.
+; - Installs MelonLoader only if it isn't already there; never overwrites an
+;   existing MelonLoader or another tool's version.dll.
+; - Uninstalling removes Roadie.dll (and MelonLoader, if this installer put it
+;   there) but never players' songs or settings.ini.
 ;
 ; Command-line extras (mainly for tests):
 ;   /STEAMPATH=<dir>      use this Steam folder instead of the registry
@@ -53,7 +55,7 @@ DisableProgramGroupPage=yes
 ; Game folders on other drives and Steam's own folder are normally writable
 ; without admin rights.
 PrivilegesRequired=lowest
-UninstallFilesDir={app}\ue4ss\Mods\Roadie\uninstall
+UninstallFilesDir={app}\UserData\Roadie\uninstall
 UninstallDisplayName=Roadie (Stage Tour mod)
 OutputDir={#OutputDir}
 OutputBaseFilename=Roadie-Setup-{#AppVersion}
@@ -65,24 +67,26 @@ WizardStyle=modern
 SelectDirDesc=Where is Stage Tour installed?
 
 [Dirs]
-; Players' songs live here; never remove it on uninstall.
-Name: "{app}\ue4ss\Mods\Roadie\Songs"; Flags: uninsneveruninstall
+; Players' songs live here; never remove them on uninstall.
+Name: "{app}\UserData\Roadie\Songs"; Flags: uninsneveruninstall
 
 [Files]
-; UE4SS, only when the game doesn't have it yet.
-Source: "{#StageDir}\ue4ss\*"; DestDir: "{app}"; Check: Ue4ssNeeded; Flags: ignoreversion recursesubdirs createallsubdirs
-; Roadie. config.lua is only written on first install so edits survive upgrades.
-Source: "{#StageDir}\roadie\*"; DestDir: "{app}\ue4ss\Mods\Roadie"; Excludes: "\Scripts\roadie\config.lua"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "{#StageDir}\roadie\Scripts\roadie\config.lua"; DestDir: "{app}\ue4ss\Mods\Roadie\Scripts\roadie"; Flags: onlyifdoesntexist
+; MelonLoader, only when the game doesn't have it yet.
+Source: "{#StageDir}\melonloader\*"; DestDir: "{app}"; Check: MelonLoaderNeeded; Flags: ignoreversion recursesubdirs createallsubdirs
+; Roadie. settings.ini isn't shipped: the mod writes it on first run, so
+; upgrades never touch it.
+Source: "{#StageDir}\roadie\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Code]
 const
   SteamAppId = '4452700';
-  ShippingPattern = '*-Win64-Shipping.exe';
+  GameExe = 'StageTour.exe';
+  MelonLoaderProxy = 'version.dll';
+  MelonLoaderCore = 'MelonLoader\net6\MelonLoader.dll';
 
 var
   DetectedDir: String;
-  Ue4ssNeededFlag: Boolean;
+  MelonLoaderNeededFlag: Boolean;
 
 { ---------- small string helpers ---------- }
 
@@ -121,38 +125,17 @@ end;
 
 { ---------- finding the game ---------- }
 
-function IsGameWin64(Dir: String): Boolean;
-var
-  FR: TFindRec;
+function IsGameDir(Dir: String): Boolean;
 begin
-  Result := FindFirst(AddBackslash(Dir) + ShippingPattern, FR);
-  if Result then FindClose(FR);
+  Result := (Dir <> '') and FileExists(AddBackslash(Dir) + GameExe);
 end;
 
-{ <game root>\<Project>\Binaries\Win64, found by looking for the Shipping exe. }
-function FindWin64(Root: String): String;
-var
-  FR: TFindRec;
-  Candidate: String;
+function CheckedGameDir(Dir: String): String;
 begin
-  Result := '';
-  if not DirExists(Root) then Exit;
-  if FindFirst(AddBackslash(Root) + '*', FR) then
-  try
-    repeat
-      if ((FR.Attributes and FILE_ATTRIBUTE_DIRECTORY) <> 0) and (FR.Name <> '.') and (FR.Name <> '..') then
-      begin
-        Candidate := AddBackslash(Root) + FR.Name + '\Binaries\Win64';
-        if IsGameWin64(Candidate) then
-        begin
-          Result := Candidate;
-          Exit;
-        end;
-      end;
-    until not FindNext(FR);
-  finally
-    FindClose(FR);
-  end;
+  if IsGameDir(Dir) then
+    Result := RemoveBackslashUnlessRoot(Dir)
+  else
+    Result := '';
 end;
 
 function SteamRoot: String;
@@ -174,7 +157,7 @@ begin
     for J := 0 to GetArrayLength(Acf) - 1 do
       if HasKey(Acf[J], 'installdir') then
       begin
-        Result := FindWin64(AddBackslash(Lib) + 'steamapps\common\' + LastQuoted(Acf[J]));
+        Result := CheckedGameDir(AddBackslash(Lib) + 'steamapps\common\' + LastQuoted(Acf[J]));
         Exit;
       end;
 end;
@@ -225,7 +208,7 @@ begin
         if (Pos('stage tour', Lowercase(Name)) > 0) and (Loc <> '') then
         begin
           StringChangeEx(Loc, '/', '\', True);
-          Result := FindWin64(Loc);
+          Result := CheckedGameDir(Loc);
           if Result <> '' then Exit;
         end;
       end;
@@ -251,22 +234,22 @@ begin
     Result := ExpandConstant('{commonpf32}') + '\Steam\steamapps\common';
 end;
 
-{ ---------- UE4SS ---------- }
+{ ---------- MelonLoader ---------- }
 
-function HasUe4ss(Dir: String): Boolean;
+function HasMelonLoader(Dir: String): Boolean;
 begin
-  Result := FileExists(AddBackslash(Dir) + 'dwmapi.dll') and FileExists(AddBackslash(Dir) + 'ue4ss\UE4SS.dll');
+  Result := FileExists(AddBackslash(Dir) + MelonLoaderProxy) and FileExists(AddBackslash(Dir) + MelonLoaderCore);
 end;
 
-{ dwmapi.dll present without UE4SS: some other tool owns it. }
-function HasForeignDwmapi(Dir: String): Boolean;
+{ version.dll present without MelonLoader: some other tool owns it. }
+function HasForeignProxy(Dir: String): Boolean;
 begin
-  Result := FileExists(AddBackslash(Dir) + 'dwmapi.dll') and not FileExists(AddBackslash(Dir) + 'ue4ss\UE4SS.dll');
+  Result := FileExists(AddBackslash(Dir) + MelonLoaderProxy) and not FileExists(AddBackslash(Dir) + MelonLoaderCore);
 end;
 
-function Ue4ssNeeded: Boolean;
+function MelonLoaderNeeded: Boolean;
 begin
-  Result := Ue4ssNeededFlag;
+  Result := MelonLoaderNeededFlag;
 end;
 
 { ---------- wizard ---------- }
@@ -278,8 +261,8 @@ begin
       'Found Stage Tour. Roadie will be installed into the game folder below.'
   else
     WizardForm.SelectDirLabel.Caption :=
-      'Couldn''t find Stage Tour automatically. Choose the game''s Binaries\Win64 folder: ' +
-      'the one that contains the game''s -Win64-Shipping.exe. ' +
+      'Couldn''t find Stage Tour automatically. Choose the game folder: ' +
+      'the one that contains StageTour.exe. ' +
       'In Steam: right-click Stage Tour > Manage > Browse local files.';
 end;
 
@@ -288,16 +271,16 @@ begin
   Result := True;
   if CurPageID = wpSelectDir then
   begin
-    if not IsGameWin64(WizardDirValue) then
+    if not IsGameDir(WizardDirValue) then
     begin
-      SuppressibleMsgBox('This folder doesn''t contain Stage Tour''s -Win64-Shipping.exe.' + #13#10#13#10 +
-        'Choose the game''s <Project>\Binaries\Win64 folder.', mbError, MB_OK, IDOK);
+      SuppressibleMsgBox('This folder doesn''t contain StageTour.exe.' + #13#10#13#10 +
+        'Choose the Stage Tour game folder.', mbError, MB_OK, IDOK);
       Result := False;
     end
-    else if HasForeignDwmapi(WizardDirValue) then
+    else if HasForeignProxy(WizardDirValue) then
     begin
-      SuppressibleMsgBox('This folder already has a dwmapi.dll that isn''t from UE4SS, probably from another tool.' + #13#10#13#10 +
-        'Remove it first, or install UE4SS yourself and use the mod-only download.', mbError, MB_OK, IDOK);
+      SuppressibleMsgBox('This folder already has a version.dll that isn''t from MelonLoader, probably from another tool.' + #13#10#13#10 +
+        'Remove it first, or install MelonLoader yourself and use the mod-only download.', mbError, MB_OK, IDOK);
       Result := False;
     end;
   end;
@@ -307,10 +290,12 @@ function UpdateReadyMemo(Space, NewLine, MemoUserInfoInfo, MemoDirInfo, MemoType
   MemoComponentsInfo, MemoGroupInfo, MemoTasksInfo: String): String;
 begin
   Result := MemoDirInfo + NewLine + NewLine;
-  if HasUe4ss(WizardDirValue) then
-    Result := Result + 'UE4SS is already installed and will be left as it is.'
+  if HasMelonLoader(WizardDirValue) then
+    Result := Result + 'MelonLoader is already installed and will be left as it is.'
   else
-    Result := Result + 'UE4SS (the mod loader Roadie runs on) will be installed too.';
+    Result := Result + 'MelonLoader (the mod loader Roadie runs on) will be installed too.' + NewLine +
+      'The first game start after that takes longer while MelonLoader sets itself up, ' +
+      'and it may ask to install the .NET 6 runtime.';
 end;
 
 { Runs in silent mode too, so the safety checks live here. }
@@ -320,18 +305,17 @@ var
 begin
   Result := '';
   App := ExpandConstant('{app}');
-  if not IsGameWin64(App) then
+  if not IsGameDir(App) then
   begin
-    Result := 'This folder doesn''t look like Stage Tour''s Binaries\Win64 folder ' +
-      '(no -Win64-Shipping.exe found): ' + App;
+    Result := 'This folder doesn''t look like the Stage Tour game folder (no StageTour.exe found): ' + App;
     Exit;
   end;
-  if HasForeignDwmapi(App) then
+  if HasForeignProxy(App) then
   begin
-    Result := 'There''s already a dwmapi.dll in the game folder that isn''t from UE4SS. ' +
-      'Remove it, or install UE4SS yourself and use the mod-only download.';
+    Result := 'There''s already a version.dll in the game folder that isn''t from MelonLoader. ' +
+      'Remove it, or install MelonLoader yourself and use the mod-only download.';
     Exit;
   end;
-  Ue4ssNeededFlag := not HasUe4ss(App);
-  Log('Install UE4SS: ' + IntToStr(Ord(Ue4ssNeededFlag)));
+  MelonLoaderNeededFlag := not HasMelonLoader(App);
+  Log('Install MelonLoader: ' + IntToStr(Ord(MelonLoaderNeededFlag)));
 end;

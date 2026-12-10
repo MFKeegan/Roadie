@@ -4,16 +4,18 @@
 
     powershell -ExecutionPolicy Bypass -File scripts/build-installer.ps1 -Version 0.1.0
 
-  It runs package.ps1 first (so UE4SS is the same checksum-verified download
-  as the zips), then stages UE4SS and Roadie separately for the installer.
-  -Ue4ssZip/-Ue4ssSha256 pass through to package.ps1; -TestBuild makes an
-  installer with its own AppId and no Add/Remove Programs entry, for tests.
+  It runs package.ps1 first (so Roadie.dll and MelonLoader are exactly what the
+  zips hold), then stages MelonLoader and Roadie separately for the installer.
+  -MelonLoaderZip, -MelonLoaderSha256 and -ModDll pass through to package.ps1;
+  -TestBuild makes an installer with its own AppId and no Add/Remove Programs
+  entry, for tests.
 #>
 param(
     [string]$Version = "0.0.0-dev",
     [string]$OutDir,
-    [string]$Ue4ssZip,
-    [string]$Ue4ssSha256,
+    [string]$MelonLoaderZip,
+    [string]$MelonLoaderSha256,
+    [string]$ModDll,
     [switch]$TestBuild
 )
 
@@ -43,21 +45,24 @@ function Find-Iscc {
 
 $iscc = Find-Iscc
 
-# 1. Build the zips (verifies UE4SS).
+# 1. Build the zips (builds Roadie.dll, verifies MelonLoader).
 $pkgArgs = @{ Version = $Version; OutDir = $dist }
-if ($Ue4ssZip) { $pkgArgs.Ue4ssZip = $Ue4ssZip }
-if ($Ue4ssSha256) { $pkgArgs.Ue4ssSha256 = $Ue4ssSha256 }
+if ($MelonLoaderZip) { $pkgArgs.MelonLoaderZip = $MelonLoaderZip }
+if ($MelonLoaderSha256) { $pkgArgs.MelonLoaderSha256 = $MelonLoaderSha256 }
+if ($ModDll) { $pkgArgs.ModDll = $ModDll }
 & (Join-Path $PSScriptRoot 'package.ps1') @pkgArgs
 
-# 2. Stage: ue4ss\ = UE4SS only, roadie\ = the mod.
+# 2. Stage: melonloader\ = MelonLoader only, roadie\ = Roadie's files, both laid
+#    out as in the game folder.
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $stage = Join-Path $dist 'installer-stage'
 Remove-Item $stage -Recurse -Force -ErrorAction SilentlyContinue
 try {
-    $ue4ssStage = Join-Path $stage 'ue4ss'
-    [IO.Compression.ZipFile]::ExtractToDirectory((Join-Path $dist "Roadie-$Version.zip"), $ue4ssStage)
     $roadieStage = Join-Path $stage 'roadie'
-    Move-Item (Join-Path $ue4ssStage 'ue4ss\Mods\Roadie') $roadieStage
+    [IO.Compression.ZipFile]::ExtractToDirectory((Join-Path $dist "Roadie-$Version-mod-only.zip"), $roadieStage)
+    $mlStage = Join-Path $stage 'melonloader'
+    [IO.Compression.ZipFile]::ExtractToDirectory((Join-Path $dist "Roadie-$Version.zip"), $mlStage)
+    Remove-Item -LiteralPath (Join-Path $mlStage 'Mods'), (Join-Path $mlStage 'UserData') -Recurse -Force
 
     # 3. Compile. Windows version numbers must be numeric: 0.1.0-beta -> 0.1.0.0
     $numeric = if ($Version -match '^(\d+)(\.\d+)?(\.\d+)?(\.\d+)?') { $Matches[0] } else { '0.0.0' }

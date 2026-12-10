@@ -1,24 +1,37 @@
 /rea/
 
-# build output: release zips, installer, staging and the UE4SS download cache
+# build output: release zips, installer, staging and the MelonLoader download cache
 /dist/
 
+# .NET build output
+bin/
+obj/
+*.user
+*.suo
+.vs/
+.idea/
+*.DotSettings.user
+
+# test results and coverage
+TestResults/
+coverage/
+coverage.*.xml
+coverage.json
+*.coverage
+
+# your game folder for development builds (written by scripts/dev-install.ps1)
+/local.props
+
 # game files and extracted game data
-*.pak
-*.utoc
-*.ucas
 *.assets
+*.resS
 *.bundle
+global-metadata.dat
+GameAssembly.dll
+Il2CppAssemblies/
 /dumps/
 
 # OS / editor
 Thumbs.db
 .DS_Store
 .vscode/
-
-# Build output
-/dist/
-
-# Test output
-luacov.stats.out
-luacov.report.out

@@ -1,22 +1,29 @@
 <#
   Builds the release zips in dist/ (or -OutDir):
 
-    Roadie-<version>.zip            UE4SS + Roadie. What most players download.
-    Roadie-<version>-mod-only.zip   Roadie only, for players who already have UE4SS.
+    Roadie-<version>.zip            MelonLoader + Roadie. What most players download.
+    Roadie-<version>-mod-only.zip   Roadie only, for players who already have MelonLoader.
 
-  Both extract into the game's <Project>\Binaries\Win64\ folder.
+  Both extract into the game folder (the one with StageTour.exe):
+
+    Mods\Roadie.dll
+    UserData\Roadie\Songs\README.txt
+    UserData\Roadie\LICENSE.txt
+    version.dll, MelonLoader\...     (full zip only)
 
     powershell -ExecutionPolicy Bypass -File scripts/package.ps1 -Version 0.1.0
 
-  UE4SS is downloaded from its official GitHub release (pinned below), checked
-  against its SHA-256 and cached in dist/cache. Tests pass -Ue4ssZip and
-  -Ue4ssSha256 to use a local stand-in instead.
+  Roadie.dll is built in Release with that version. MelonLoader is downloaded
+  from its official GitHub release (pinned in melonloader.ps1), checked against
+  its SHA-256 and cached in dist/cache. Tests pass -MelonLoaderZip and
+  -MelonLoaderSha256 to use a local stand-in, and -ModDll to skip the build.
 #>
 param(
     [string]$Version = "0.0.0-dev",
     [string]$OutDir,
-    [string]$Ue4ssZip,
-    [string]$Ue4ssSha256
+    [string]$MelonLoaderZip,
+    [string]$MelonLoaderSha256,
+    [string]$ModDll
 )
 
 $ErrorActionPreference = 'Stop'
@@ -27,12 +34,10 @@ if ($PSVersionTable.PSVersion.Major -lt 6) {
         [Environment]::GetEnvironmentVariable('PSModulePath', 'Machine')
     ) -join ';'
 }
-$ProgressPreference = 'SilentlyContinue' # Invoke-WebRequest is very slow with the progress bar on 5.1
+$ProgressPreference = 'SilentlyContinue'
 
-# --- Pinned UE4SS release ----------------------------------------------------
-$Ue4ssVersion = '4.0.0'
-$Ue4ssUrl = "https://github.com/UE4SS-RE/RE-UE4SS/releases/download/v$Ue4ssVersion/UE4SS_v$Ue4ssVersion.zip"
-$Ue4ssPinnedSha256 = '251ad0d1381a241750e036f5918cbf2b5d7ec58ebc608cb2dd09d459d0c81e45'
+# Pinned MelonLoader version, URL and SHA-256, and Get-MelonLoaderZip
+. (Join-Path $PSScriptRoot 'melonloader.ps1')
 
 $root = Split-Path $PSScriptRoot -Parent
 $dist = if ($OutDir) { $OutDir } else { Join-Path $root 'dist' }
@@ -58,63 +63,51 @@ function New-ReleaseZip([string]$SourceDir, [string]$ZipPath) {
     Write-Host "Built $ZipPath"
 }
 
-function Copy-RoadieMod([string]$StageDir) {
-    $modOut = Join-Path $StageDir 'ue4ss/Mods/Roadie'
-    [void][IO.Directory]::CreateDirectory($modOut)
-    Copy-Item (Join-Path $root 'mod/Roadie/*') $modOut -Recurse
-    [IO.File]::WriteAllText((Join-Path $modOut 'Scripts/roadie/version.lua'), "return `"$Version`"`n", [Text.UTF8Encoding]::new($false))
-    Copy-Item (Join-Path $root 'LICENSE') (Join-Path $modOut 'LICENSE.txt')
-}
-
-function Get-Ue4ssZip {
-    if ($Ue4ssZip) {
-        $path = (Get-Item -LiteralPath $Ue4ssZip).FullName
-        $expected = if ($Ue4ssSha256) { $Ue4ssSha256 } else { $Ue4ssPinnedSha256 }
-    } else {
-        $cache = Join-Path $dist 'cache'
-        [void][IO.Directory]::CreateDirectory($cache)
-        $path = Join-Path $cache "UE4SS_v$Ue4ssVersion.zip"
-        $expected = $Ue4ssPinnedSha256
-        if (-not (Test-Path -LiteralPath $path) -or (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -ne $expected.ToUpper()) {
-            if ($PSVersionTable.PSVersion.Major -lt 6) {
-                [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-            }
-            Write-Host "Downloading UE4SS $Ue4ssVersion"
-            Invoke-WebRequest -UseBasicParsing -Uri $Ue4ssUrl -OutFile $path
-        }
-    }
-    $actual = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash
-    if ($actual -ne $expected.ToUpper()) {
-        throw "UE4SS zip checksum mismatch.`n  file:     $path`n  expected: $($expected.ToUpper())`n  actual:   $actual"
-    }
-    return $path
+function Copy-Roadie([string]$StageDir, [string]$Dll) {
+    $mods = Join-Path $StageDir 'Mods'
+    $data = Join-Path $StageDir 'UserData/Roadie'
+    [void][IO.Directory]::CreateDirectory($mods)
+    [void][IO.Directory]::CreateDirectory((Join-Path $data 'Songs'))
+    Copy-Item -LiteralPath $Dll -Destination (Join-Path $mods 'Roadie.dll')
+    Copy-Item -LiteralPath (Join-Path $root 'src/Roadie/Package/Songs/README.txt') -Destination (Join-Path $data 'Songs/README.txt')
+    Copy-Item -LiteralPath (Join-Path $root 'LICENSE') -Destination (Join-Path $data 'LICENSE.txt')
 }
 
 $stage = Join-Path $dist 'stage'
 Remove-Item $stage -Recurse -Force -ErrorAction SilentlyContinue
 
 try {
-    # Check UE4SS first so a bad download never leaves a half-built release behind.
-    $ue4ss = Get-Ue4ssZip
+    # Check MelonLoader first so a bad download never leaves a half-built release behind.
+    $melonLoader = Get-MelonLoaderZip -CacheDir (Join-Path $dist 'cache') -Zip $MelonLoaderZip -Sha256 $MelonLoaderSha256
+
+    if (-not $ModDll) {
+        $build = Join-Path $stage 'build'
+        & dotnet build (Join-Path $root 'src/Roadie/Roadie.csproj') -c Release "-p:Version=$Version" "-p:RoadieGameDir=" -o $build --nologo -v quiet
+        if ($LASTEXITCODE -ne 0) { throw "dotnet build failed with exit code $LASTEXITCODE" }
+        $ModDll = Join-Path $build 'Roadie.dll'
+    }
+    $ModDll = (Get-Item -LiteralPath $ModDll).FullName
 
     # Mod only
     $modStage = Join-Path $stage 'mod-only'
-    Copy-RoadieMod $modStage
+    Copy-Roadie $modStage $ModDll
     New-ReleaseZip $modStage (Join-Path $dist "Roadie-$Version-mod-only.zip")
 
-    # Full bundle: UE4SS exactly as released, plus Roadie
+    # Full bundle: MelonLoader exactly as released, plus Roadie
     $fullStage = Join-Path $stage 'full'
     [void][IO.Directory]::CreateDirectory($fullStage)
-    [IO.Compression.ZipFile]::ExtractToDirectory($ue4ss, $fullStage)
-    foreach ($required in 'dwmapi.dll', 'ue4ss/UE4SS.dll') {
+    [IO.Compression.ZipFile]::ExtractToDirectory($melonLoader, $fullStage)
+    foreach ($required in $MelonLoaderProxy, $MelonLoaderCore) {
         if (-not (Test-Path -LiteralPath (Join-Path $fullStage $required))) {
-            throw "UE4SS zip doesn't have the expected layout: missing $required"
+            throw "MelonLoader zip doesn't have the expected layout: missing $required"
         }
     }
-    if (Test-Path -LiteralPath (Join-Path $fullStage 'ue4ss/Mods/Roadie')) {
-        throw "UE4SS zip already contains a Roadie mod folder"
+    foreach ($ours in 'Mods/Roadie.dll', 'UserData/Roadie') {
+        if (Test-Path -LiteralPath (Join-Path $fullStage $ours)) {
+            throw "MelonLoader zip already contains $ours"
+        }
     }
-    Copy-RoadieMod $fullStage
+    Copy-Roadie $fullStage $ModDll
     New-ReleaseZip $fullStage (Join-Path $dist "Roadie-$Version.zip")
 } finally {
     Remove-Item $stage -Recurse -Force -ErrorAction SilentlyContinue

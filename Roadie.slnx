@@ -1,0 +1,21 @@
+<Solution>
+  <Folder Name="/src/GameApi/">
+    <Project Path="src/GameApi/Il2CppEliteSDF/Il2CppEliteSDF.csproj" />
+    <Project Path="src/GameApi/Il2Cppmscorlib/Il2Cppmscorlib.csproj" />
+    <Project Path="src/GameApi/Unity.InputSystem/Unity.InputSystem.csproj" />
+    <Project Path="src/GameApi/Unity.TextMeshPro/Unity.TextMeshPro.csproj" />
+    <Project Path="src/GameApi/UnityEngine.CoreModule/UnityEngine.CoreModule.csproj" />
+    <Project Path="src/GameApi/UnityEngine.IMGUIModule/UnityEngine.IMGUIModule.csproj" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/Roadie.Core/Roadie.Core.csproj" />
+    <Project Path="src/Roadie/Roadie.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Roadie.Core.Tests/Roadie.Core.Tests.csproj" />
+    <Project Path="tests/Roadie.E2E.Tests/Roadie.E2E.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/Roadie.Inspect/Roadie.Inspect.csproj" />
+  </Folder>
+</Solution>
