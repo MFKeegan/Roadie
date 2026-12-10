@@ -12,6 +12,7 @@ It's still early, so expect some bugs. If you hit one, [open an issue](https://g
 - Plays lead guitar, bass/rhythm and drums charts, from `notes.chart` or `notes.mid`.
 - Lets you remap the game's keyboard controls, with a second key for each if you want one.
 - Adds a Roadie Settings menu to the main menu for song folders and keybinds. You can use it with a guitar.
+- Has an optional FPS counter.
 
 Vocals, keys, 6-fret and `.opus` audio don't work yet, and neither does playing custom songs online. Online is planned, if the game's multiplayer allows it.
 

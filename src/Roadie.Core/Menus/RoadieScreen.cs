@@ -30,6 +30,7 @@ public enum ScreenTab
 {
     SongFolders,
     Keybinds,
+    Display,
     Updates,
 }
 
@@ -43,6 +44,9 @@ public enum RowKind
     /// <summary>One of the game's own controls.</summary>
     GameKeybind,
     ResetKeybinds,
+
+    /// <summary>Turns the FPS counter on or off.</summary>
+    FpsCounter,
     CheckForUpdates,
 
     /// <summary>Turns the check when the game starts on or off.</summary>
@@ -99,7 +103,7 @@ public sealed record CheckForUpdatesRequest : ScreenRequest;
 public sealed record OpenPageRequest(string Url) : ScreenRequest;
 
 /// <summary>Roadie's own screen, opened from "Roadie Settings" in the game's main menu:
-/// song folders, keybinds and updates. This is everything apart from drawing it and talking to the
+/// song folders, keybinds, display and updates. This is everything apart from drawing it and talking to the
 /// game, so it can be tested without the game.</summary>
 public sealed class RoadieScreen
 {
@@ -138,12 +142,13 @@ public sealed class RoadieScreen
     /// <summary>What the mod has to do before the screen goes on, or null.</summary>
     public ScreenRequest? Request { get; private set; }
 
-    public static IReadOnlyList<ScreenTab> Tabs { get; } = new[] { ScreenTab.SongFolders, ScreenTab.Keybinds, ScreenTab.Updates };
+    public static IReadOnlyList<ScreenTab> Tabs { get; } = new[] { ScreenTab.SongFolders, ScreenTab.Keybinds, ScreenTab.Display, ScreenTab.Updates };
 
     public static string TabName(ScreenTab tab) => tab switch
     {
         ScreenTab.SongFolders => "Song Folders",
         ScreenTab.Keybinds => "Keybinds",
+        ScreenTab.Display => "Display",
         _ => "Updates",
     };
 
@@ -177,6 +182,7 @@ public sealed class RoadieScreen
     {
         ScreenTab.SongFolders => FolderRows(),
         ScreenTab.Keybinds => KeybindRows(),
+        ScreenTab.Display => DisplayRows(),
         _ => UpdateRows(),
     };
 
@@ -223,6 +229,9 @@ public sealed class RoadieScreen
                     break;
                 case RowKind.ResetKeybinds:
                     hints.Add(new ScreenHint(ScreenButton.Select, "Reset all"));
+                    break;
+                case RowKind.FpsCounter:
+                    hints.Add(new ScreenHint(ScreenButton.Select, _settings.ShowsFps ? "Turn off" : "Turn on"));
                     break;
                 case RowKind.CheckForUpdates:
                     hints.Add(new ScreenHint(ScreenButton.Select, "Check"));
@@ -482,6 +491,10 @@ public sealed class RoadieScreen
                 var result = _keybinds.ResetAll();
                 Show(result.Ok, result.Message);
                 return true;
+            case RowKind.FpsCounter:
+                var fps = _settings.SetShowsFps(!_settings.ShowsFps);
+                Show(fps.Ok, fps.Message);
+                return true;
             case RowKind.CheckForUpdates:
                 Show(true, "Checking for updates...");
                 Request = new CheckForUpdatesRequest();
@@ -662,6 +675,11 @@ public sealed class RoadieScreen
         rows.Add(new ScreenRow(RowKind.ResetKeybinds, "Reset all keybinds", null, null, false));
         return rows;
     }
+
+    private List<ScreenRow> DisplayRows() => new()
+    {
+        new(RowKind.FpsCounter, "FPS counter", null, _settings.ShowsFps ? "On" : "Off", false),
+    };
 
     /// <summary>The download is last, because it appears when a check finds one.</summary>
     private List<ScreenRow> UpdateRows()

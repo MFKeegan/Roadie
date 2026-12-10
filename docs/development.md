@@ -96,6 +96,7 @@ UserData\Roadie\
 | `Songs.SongReader` | Reads one song folder (`song.ini`, chart, audio); `LoadChart(song)` parses its chart |
 | `Menus.SettingsMenu` | Song folder actions, without the UI: `Folders()`, `AddFolder`, `EditFolder`, `RemoveFolder`, `Rescan` |
 | `Menus.KeybindsMenu` | Keybind actions: `Keybinds()`, `Set(action, "Ctrl+R")`, `Clear`, `Reset`, `ResetAll` |
+| `Menus.FpsCounter` | Works out the number the FPS counter shows |
 | `Menus.RoadieScreen` | The Roadie Settings screen apart from drawing it: tabs, rows, selection, confirmations, messages, and requests the mod carries out (folder picker, key capture, rescan) |
 | `Input.GameBindings`, `Input.GameKeys` | Reads the game's keyboard controls from Unity's JSON, and matches Unity's key names to Roadie's |
 | `Menus.GameKeybindsMenu` | Changing the game's keys: swaps, clears, resets, saved in `settings.ini` under `[game keybinds]` |

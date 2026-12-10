@@ -109,6 +109,7 @@ Manual checklist for each release:
 - [ ] Roadie Settings works with only a guitar (strum, Green, Red, Yellow, Blue, Orange; not the Windows folder picker) and with only the mouse (rows, keys, tabs, footer, wheel), and the footer names the buttons of the one used last
 - [ ] With Roadie Settings open, neither the keyboard, the mouse, a gamepad nor a guitar moves or presses anything behind it
 - [ ] Roadie Settings looks right at 1280x720, 1920x1080 and 2560x1440, and in windowed mode
+- [ ] The FPS counter appears in the top left when turned on in the Display tab, in menus and during songs, and goes away when turned off; it's still on after a restart
 - [ ] Updates: a release build older than the latest release says so in the log, the main menu and Roadie Settings; **Get Roadie** opens the download page; with the check off, or without internet, the game starts normally
 - [ ] Custom songs appear in Quickplay's song list with their details, album art and preview, next to the game's own songs; every sort order, the filters and searching work, and genre names are readable
 - [ ] After a rescan, opening Quickplay's song list again shows the changes, without a restart

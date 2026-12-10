@@ -21,6 +21,7 @@ public sealed record SongFolder(int Id, string Path);
 /// [general]
 /// debug = false
 /// check_for_updates = true
+/// show_fps = false
 /// </code></summary>
 public sealed class UserSettings
 {
@@ -33,7 +34,8 @@ public sealed class UserSettings
         "; [keybinds]: <action> = <key>, like F7 or Ctrl+Shift+R; leave it empty for no key\n" +
         "; [game keybinds]: the game's own controls you changed, easiest to set in the game\n" +
         "; [general]: debug = true logs more detail; check_for_updates = false\n" +
-        ";   stops Roadie asking GitHub for a newer version when the game starts\n";
+        ";   stops Roadie asking GitHub for a newer version when the game starts;\n" +
+        ";   show_fps = true shows an FPS counter\n";
 
     public List<SongFolder> Folders { get; } = new();
 
@@ -50,9 +52,12 @@ public sealed class UserSettings
     /// <summary>Look for a newer Roadie when the game starts.</summary>
     public bool CheckForUpdates { get; set; } = true;
 
+    /// <summary>Show the frame rate in the corner of the game.</summary>
+    public bool ShowFps { get; set; }
+
     public UserSettings Copy()
     {
-        var copy = new UserSettings { Keybinds = Keybinds.Copy(), Debug = Debug, CheckForUpdates = CheckForUpdates };
+        var copy = new UserSettings { Keybinds = Keybinds.Copy(), Debug = Debug, CheckForUpdates = CheckForUpdates, ShowFps = ShowFps };
         copy.Folders.AddRange(Folders);
         foreach (var (id, key) in GameKeys)
         {
@@ -221,6 +226,11 @@ public sealed class UserSettings
             settings.CheckForUpdates = IsOn(updates);
         }
 
+        if (general != null && general.TryGetValue("show_fps", out var fps))
+        {
+            settings.ShowFps = IsOn(fps);
+        }
+
         problems.Sort(StringComparer.Ordinal);
         return (settings, problems);
     }
@@ -248,6 +258,7 @@ public sealed class UserSettings
 
         sb.Append("\n[general]\n").Append("debug = ").Append(Debug ? "true" : "false").Append('\n');
         sb.Append("check_for_updates = ").Append(CheckForUpdates ? "true" : "false").Append('\n');
+        sb.Append("show_fps = ").Append(ShowFps ? "true" : "false").Append('\n');
         return sb.ToString();
     }
 

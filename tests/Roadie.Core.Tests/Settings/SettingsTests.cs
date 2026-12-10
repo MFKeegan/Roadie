@@ -215,6 +215,16 @@ public class UserSettingsTests
     }
 
     [Fact]
+    public void Shows_the_fps_counter_only_when_told_to()
+    {
+        Assert.False(UserSettings.Parse("[general]\ndebug = true\n").Settings.ShowFps);
+        var on = UserSettings.Parse("[general]\nshow_fps = on\n").Settings;
+        Assert.True(on.ShowFps);
+        Assert.True(on.Copy().ShowFps);
+        Assert.True(UserSettings.Parse(on.Serialize()).Settings.ShowFps);
+    }
+
+    [Fact]
     public void An_empty_keybind_means_no_key()
     {
         var (s, problems) = UserSettings.Parse("[keybinds]\nrescan =\n");
