@@ -53,7 +53,7 @@ public sealed class UpdateChecker
         var result = Check();
         if (Newer != null)
         {
-            _log.Info(result.Message + ". Get it from " + DownloadPage);
+            _log.Info(result.Message + ": " + DownloadPage);
         }
         else
         {

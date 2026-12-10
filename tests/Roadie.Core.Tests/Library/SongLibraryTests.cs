@@ -56,7 +56,7 @@ public class SongLibraryTests
         var library = Build();
         Assert.Equal("A", Assert.Single(library.Songs).Song.Name);
         var reasons = library.Unplayable.ToDictionary(u => u.Song.Name, u => u.Reason);
-        Assert.Equal("same chart as another song", reasons["B"]);
+        Assert.Equal(SongLibrary.DuplicateChart, reasons["B"]);
         Assert.Equal("no guitar, bass, rhythm or drums part", reasons["Keys"]);
         Assert.Contains(".opus", reasons["Opus"]);
         Assert.Equal(4, reasons.Count);

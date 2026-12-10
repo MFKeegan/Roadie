@@ -21,16 +21,14 @@ internal static class GameHooks
         var menu = MainMenuEntry.Install(harmony, ctx.Screen, ctx.Log);
 
         var songs = InstallSongs(ctx, harmony);
-        ctx.Log.Info("Game hooks installed: "
-            + (menu ? "Roadie Settings is in the main menu" : "no Roadie Settings in the main menu")
-            + (songs ? ", custom songs are in Quickplay" : ", no custom songs in Quickplay"));
+        ctx.Log.Debug("Hooks: main menu " + (menu ? "ok" : "failed") + ", Quickplay " + (songs ? "ok" : "failed"));
     }
 
     /// <summary>All or nothing, and the score guard first: without it, custom songs would be
     /// sent to the official leaderboards.</summary>
     private static bool InstallSongs(GameContext ctx, HarmonyLib.Harmony harmony)
     {
-        const string without = "custom songs won't be in the game";
+        const string without = "custom songs are off";
         var methods = GameMethods.Find(GameNames.SongMethods, without, ctx.Log);
         if (methods == null
             || GameMethods.Find(GameNames.SongMembers.Where(m => m.Method != ".ctor"), without, ctx.Log) == null

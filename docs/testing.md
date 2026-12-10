@@ -92,7 +92,7 @@ These need the real game, so for now they're a manual checklist. Once the hooks 
 
 Manual checklist for each release:
 
-- [ ] MelonLoader loads and `MelonLoader\Latest.log` shows `[Roadie] Roadie <version> loading`
+- [ ] MelonLoader loads and `MelonLoader\Latest.log` shows `[Roadie] Roadie <version> loaded`
 - [ ] `UserData\Roadie\settings.ini` is created on first run with every setting listed
 - [ ] Songs in `UserData\Roadie\Songs` are found; broken ones are listed with a reason
 - [ ] The rescan key (F7) rescans after adding or removing a song while the game runs, and does nothing while another window is in front

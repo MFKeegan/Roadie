@@ -61,7 +61,7 @@ internal static class SongList
         }
         catch (Exception e)
         {
-            _ctx?.Log.Warn("Couldn't tell whether the game is online, so custom songs aren't in the list: " + e.Message);
+            _ctx?.Log.Warn("Custom songs hidden, couldn't check for an online room: " + e.Message);
             Show(null);
         }
     }
@@ -107,15 +107,13 @@ internal static class SongList
             Game.Set(manager, "Cache", made);
             _ours = (Il2CppObjectBase)made;
             _shown = library;
-            _ctx.Log.Info(library == null
-                ? "The song list has only the game's songs"
-                : string.Format(CultureInfo.InvariantCulture, "Added {0} custom song(s) to the song list in {1} ms", library.Songs.Count, time.ElapsedMilliseconds));
+            _ctx.Log.Debug(string.Format(CultureInfo.InvariantCulture, "Song list: {0} custom songs, {1} ms", library?.Songs.Count ?? 0, time.ElapsedMilliseconds));
 
             // The game leaves songs out without saying so.
             var expected = _gameSongs.Count + (library?.Songs.Count ?? 0);
             if (Game.Call(made, "GetNumFilteredSongs") is int showing && showing != expected)
             {
-                _ctx.Log.Warn(string.Format(CultureInfo.InvariantCulture, "The game only shows {0} of the {1} songs in its list", showing, expected));
+                _ctx.Log.Warn(string.Format(CultureInfo.InvariantCulture, "Only {0} of {1} songs are showing in Quickplay", showing, expected));
             }
 
             return true;
@@ -155,7 +153,7 @@ internal static class SongList
         }
         catch (Exception e)
         {
-            _ctx?.Log.Warn("Filters and search may not find every song until the game is restarted: " + e.Message);
+            _ctx?.Log.Warn("Filters and search may miss songs until you restart: " + e.Message);
         }
     }
 
@@ -257,7 +255,7 @@ internal static class SongList
         catch (Exception e)
         {
             __result = null;
-            _ctx?.Log.Warn("Couldn't stand in for a song's files: " + e.Message);
+            _ctx?.Log.Warn("Couldn't prepare a song: " + e.Message);
         }
 
         return false;

@@ -83,7 +83,7 @@ Songs are added to the game's song list when you open it in Quickplay. After a r
 | Difficulty rating | `diff_<instrument>` in `song.ini`, or an estimate from how many notes there are |
 | Album art | The album picture in the song folder |
 
-Not supported in the game yet: vocals, keys and 6-fret parts, `.opus` audio, lip sync, and light shows made for the song. Two copies of the same chart are listed once. Songs left out are named in `MelonLoader\Latest.log` with the reason.
+Not supported in the game yet: vocals, keys and 6-fret parts, `.opus` audio, lip sync, and light shows made for the song. Two copies of the same chart are listed once; the log counts the extras, and names them with `debug = true`. Other songs left out are named in `MelonLoader\Latest.log` with the reason.
 
 Custom songs don't count towards leaderboards, stats, unlocks or achievements. Roadie puts the game in its own offline mode while one plays and back online when it ends. If it can't, it stops the song. They aren't listed in online rooms.
 

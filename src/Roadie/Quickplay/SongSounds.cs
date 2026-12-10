@@ -33,7 +33,7 @@ internal sealed class SongSounds : IDisposable
             }
             catch (InvalidOperationException e)
             {
-                log.Warn("Playing the song without its " + stem + " audio: " + e.Message);
+                log.Warn("No " + stem + " audio: " + e.Message);
             }
         }
 
@@ -70,7 +70,7 @@ internal sealed class SongSounds : IDisposable
         var first = OpenFile(system, files[0], Fmod.CreateStream);
         if (Length(first, Fmod.Milliseconds) > MaxMixedMs)
         {
-            log.Warn("Only playing " + files[0] + ", not the files that go with it: the song is too long to mix them");
+            log.Warn("Song too long to mix, only playing " + files[0]);
             return first;
         }
 
@@ -86,7 +86,7 @@ internal sealed class SongSounds : IDisposable
             }
             catch (InvalidOperationException e)
             {
-                log.Warn("Playing the song without " + files[i] + ": " + e.Message);
+                log.Warn("Skipped " + files[i] + ": " + e.Message);
             }
         });
 
@@ -103,7 +103,7 @@ internal sealed class SongSounds : IDisposable
             {
                 if (other.Frequency != sounds[0].Frequency)
                 {
-                    log.Warn("Playing the song without " + other.Path + ": its sample rate is different from the others'");
+                    log.Warn("Skipped " + other.Path + ": different sample rate");
                     continue;
                 }
 
@@ -111,7 +111,7 @@ internal sealed class SongSounds : IDisposable
             }
             catch (InvalidOperationException e)
             {
-                log.Warn("Playing the song without " + other.Path + ": " + e.Message);
+                log.Warn("Skipped " + other.Path + ": " + e.Message);
             }
             finally
             {

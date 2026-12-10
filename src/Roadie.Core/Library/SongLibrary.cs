@@ -27,6 +27,9 @@ public sealed class SongLibrary
     /// <summary>Songs left out, with the reason.</summary>
     public IReadOnlyList<(Song Song, string Reason)> Unplayable { get; }
 
+    /// <summary>The reason given for a song whose chart is already in the library.</summary>
+    public const string DuplicateChart = "duplicate chart";
+
     public LibrarySong? Find(string? gameId) => gameId != null && _byId.TryGetValue(gameId, out var s) ? s : null;
 
     public static SongLibrary Build(IFileSystem fs, IReadOnlyList<Song> songs, string cachePath, ILog log)
@@ -78,7 +81,7 @@ public sealed class SongLibrary
             }
             else
             {
-                unplayable.Add((songs[i], "same chart as another song"));
+                unplayable.Add((songs[i], DuplicateChart));
             }
         }
 
@@ -137,7 +140,7 @@ public sealed class SongLibrary
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            log.Warn("Couldn't save " + path + " (songs will load slower next time): " + e.Message);
+            log.Warn("Couldn't save " + path + ": " + e.Message);
         }
     }
 

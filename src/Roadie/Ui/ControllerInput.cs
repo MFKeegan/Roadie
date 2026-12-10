@@ -26,7 +26,7 @@ internal sealed class ControllerInput
         {
             if (ScreenInput.ControllerJson(gameControls) is not { } json)
             {
-                _log.Warn("Couldn't find the game's menu controls: Roadie Settings only works with keyboard and mouse");
+                _log.Warn("Roadie Settings is keyboard and mouse only: no menu controls found");
                 return;
             }
 
@@ -48,7 +48,7 @@ internal sealed class ControllerInput
         catch (Exception e)
         {
             _actions.Clear();
-            _log.Warn("Roadie Settings only works with keyboard and mouse: " + e.Message);
+            _log.Warn("Roadie Settings is keyboard and mouse only: " + e.Message);
         }
     }
 

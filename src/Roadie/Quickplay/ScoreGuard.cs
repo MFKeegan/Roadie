@@ -19,7 +19,7 @@ internal static class ScoreGuard
     public static bool Install(HarmonyLib.Harmony harmony, ILog log)
     {
         _log = log;
-        var methods = GameMethods.Find(GameNames.ScoreMethods, "custom songs won't be in the game, because their scores can't be kept off the leaderboards", log);
+        var methods = GameMethods.Find(GameNames.ScoreMethods, "custom songs are off, since their scores can't be blocked", log);
         if (methods == null)
         {
             return false;
@@ -74,12 +74,12 @@ internal static class ScoreGuard
                 _offlineFor = Pointer(__instance); // the same song again
             }
 
-            _log?.Info("Playing a custom song: the game is offline until it ends, and nothing is sent to the leaderboards");
+            _log?.Info("Custom song started: game offline, scores off");
             return true;
         }
         catch (Exception e) when (__state)
         {
-            _log?.Error("Stopped a custom song, because its score couldn't be kept off the leaderboards: " + e.Message);
+            _log?.Error("Stopped the song, couldn't block its score: " + e.Message);
             try
             {
                 Game.Call(__instance, "QuitSong", false);
@@ -131,7 +131,7 @@ internal static class ScoreGuard
         }
         catch (Exception e)
         {
-            _log?.Warn("Couldn't put the game back online. Restart it to play online: " + e.Message);
+            _log?.Warn("Couldn't go back online, restart the game: " + e.Message);
         }
     }
 
@@ -144,7 +144,7 @@ internal static class ScoreGuard
 
         _offlineFor = IntPtr.Zero;
         Game.Call(server, "ExitOfflineMode");
-        _log?.Info("The custom song is over: the game is back online");
+        _log?.Info("Custom song ended: game back online");
     }
 
     private static bool BeforeLeaderboard(object __instance) => !IsCustom(() => Game.Get(__instance, "_songEntry"));

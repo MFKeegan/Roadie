@@ -90,7 +90,7 @@ public sealed class RoadieApp
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            _log.Warn("Couldn't create the Songs folder " + SongsDir + ": " + e.Message);
+            _log.Warn("Couldn't create " + SongsDir + ": " + e.Message);
         }
     }
 
@@ -136,7 +136,7 @@ public sealed class RoadieApp
                 catch (Exception e)
                 {
                     folders[id] = new FolderScan(path, 0, e.Message);
-                    _log.Warn("Can't scan song folder " + path + ": " + e.Message);
+                    _log.Warn("Can't scan " + path + ": " + e.Message);
                     return;
                 }
 
@@ -144,7 +144,7 @@ public sealed class RoadieApp
                 {
                     var shown = id == BuiltinId ? p.Folder : _fs.Combine(path, p.Folder.Replace('/', '\\'));
                     problems.Add(new ScanProblem(shown, p.Reason, id));
-                    _log.Warn("Skipping " + shown + ": " + p.Reason);
+                    _log.Warn("Skipped " + shown + ": " + p.Reason);
                 }
 
                 foreach (var s in list)
@@ -153,7 +153,10 @@ public sealed class RoadieApp
                 }
 
                 folders[id] = new FolderScan(path, list.Count, null);
-                _log.Info(string.Format(CultureInfo.InvariantCulture, "Found {0} custom song(s) in {1}", list.Count, path));
+                if (list.Count > 0 || id != BuiltinId)
+                {
+                    _log.Info(path + ": " + Count(list.Count));
+                }
             }
 
             if (_fs.DirectoryExists(SongsDir))
@@ -163,7 +166,7 @@ public sealed class RoadieApp
             else
             {
                 folders[BuiltinId] = new FolderScan(SongsDir, 0, "folder not found");
-                _log.Warn("Songs folder not found (" + SongsDir + "). Create it and press " + RescanKeyName() + " to rescan.");
+                _log.Warn("Can't scan " + SongsDir + ": folder not found");
             }
 
             foreach (var f in Settings.Folders)
@@ -175,7 +178,7 @@ public sealed class RoadieApp
                 else
                 {
                     folders[f.Id] = new FolderScan(f.Path, 0, "folder not found");
-                    _log.Warn("Can't scan song folder " + f.Path + ": folder not found");
+                    _log.Warn("Can't scan " + f.Path + ": folder not found");
                 }
             }
 
@@ -183,10 +186,7 @@ public sealed class RoadieApp
             Problems = problems;
             Folders = folders;
             Library = BuildLibrary(Songs);
-            if (Settings.Folders.Count > 0)
-            {
-                _log.Info(string.Format(CultureInfo.InvariantCulture, "{0} custom song(s) in total", found.Count));
-            }
+            LogSummary();
 
             if (Settings.Debug)
             {
@@ -208,14 +208,37 @@ public sealed class RoadieApp
         var library = SongLibrary.Build(_fs, songs, _fs.Combine(DataDir, "songs.cache"), _log);
         foreach (var (song, reason) in library.Unplayable)
         {
-            _log.Warn("Not in the game's song list: " + song.Folder + ": " + reason);
+            var line = "Skipped " + song.Folder + ": " + reason;
+            if (reason != SongLibrary.DuplicateChart)
+            {
+                _log.Warn(line);
+            }
+            else if (Settings.Debug)
+            {
+                _log.Debug(line);
+            }
         }
 
-        _log.Info(string.Format(CultureInfo.InvariantCulture, "{0} custom song(s) ready for the game's song list", library.Songs.Count));
         return library;
+    }
+
+    private void LogSummary()
+    {
+        // Duplicates are only counted: the song is in the list, so there's nothing to fix.
+        var duplicates = Library.Unplayable.Count(u => u.Reason == SongLibrary.DuplicateChart);
+        var skipped = Problems.Count + Library.Unplayable.Count - duplicates;
+        if (Songs.Count + skipped == 0)
+        {
+            _log.Info("No songs found. Add a folder in Roadie Settings.");
+            return;
+        }
+
+        _log.Info(Count(Library.Songs.Count) + " ready"
+            + (duplicates > 0 ? string.Format(CultureInfo.InvariantCulture, ", {0} duplicate{1}", duplicates, duplicates == 1 ? "" : "s") : "")
+            + (skipped > 0 ? string.Format(CultureInfo.InvariantCulture, ", {0} skipped", skipped) : ""));
     }
 
     private static string Prefixed(int id, string songId) => id.ToString(CultureInfo.InvariantCulture) + ":" + songId;
 
-    private string RescanKeyName() => Settings.Keybinds.Get(Input.Keybinds.Rescan)?.ToString() ?? "the rescan key";
+    private static string Count(int songs) => songs == 1 ? "1 song" : songs.ToString(CultureInfo.InvariantCulture) + " songs";
 }
