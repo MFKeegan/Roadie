@@ -9,65 +9,81 @@ on:
 permissions:
   contents: write
 
+env:
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+
 jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: leafo/gh-actions-lua@v10
+      - uses: actions/setup-dotnet@v4
         with:
-          luaVersion: "5.4"
-      - uses: leafo/gh-actions-luarocks@v4
-      - run: luarocks install luacheck
-      - run: lua scripts/lint.lua
+          global-json-file: global.json
+      - name: Formatting and code style
+        run: dotnet format Roadie.slnx --verify-no-changes
+      - name: Build (warnings are errors)
+        run: dotnet build Roadie.slnx -c Release
 
   test-linux:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: leafo/gh-actions-lua@v10
+      - uses: actions/setup-dotnet@v4
         with:
-          luaVersion: "5.4"
-      - uses: leafo/gh-actions-luarocks@v4
-      - run: luarocks install luacov
-      - name: Tests with coverage (pwsh is preinstalled, so package tests run too)
+          global-json-file: global.json
+      - name: Tests with coverage (pwsh is preinstalled, so the package tests run too)
+        shell: pwsh
         env:
-          ROADIE_NETWORK_TESTS: "1" # also build with the real, checksum-verified UE4SS download
-        run: lua tests/run.lua --coverage --min-coverage 90
+          ROADIE_NETWORK_TESTS: "1" # also package with the real, checksum-verified MelonLoader download
+        run: ./scripts/test.ps1 -Coverage -MinCoverage 90
       - name: Extra fuzzing with a fresh seed
-        run: ROADIE_FUZZ_ITERATIONS=5000 lua tests/run.lua fuzz
+        shell: pwsh
+        env:
+          ROADIE_FUZZ_ITERATIONS: "5000"
+        run: ./scripts/test.ps1 -Unit --filter-class "Roadie.Tests.FuzzTests"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: coverage-report
-          path: luacov.report.out
+          path: TestResults/coverage.cobertura.xml
 
   test-windows:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: ilammy/msvc-dev-cmd@v1
-      - uses: leafo/gh-actions-lua@v10
+      - uses: actions/setup-dotnet@v4
         with:
-          luaVersion: "5.4"
+          global-json-file: global.json
       - name: Install Inno Setup (for the installer tests)
         shell: pwsh
         run: |
           if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
-      - name: Tests
+      - name: Tests (Windows PowerShell 5.1, as players have)
         timeout-minutes: 30
-        run: lua tests/run.lua
+        shell: powershell
+        run: ./scripts/test.ps1
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: [lint, test-linux, test-windows]
-    runs-on: ubuntu-latest
+    # Windows, because the installer is built with Inno Setup
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Package
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Install Inno Setup
         shell: pwsh
-        run: ./scripts/package.ps1 -Version ($env:GITHUB_REF_NAME -replace '^v', '')
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+      - name: Build the zips and the installer
+        shell: pwsh
+        run: ./scripts/build-installer.ps1 -Version ($env:GITHUB_REF_NAME -replace '^v', '')
       - name: Create GitHub release
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "${{ github.ref_name }}" dist/*.zip --title "Roadie ${{ github.ref_name }}" --generate-notes
+        run: gh release create "${{ github.ref_name }}" dist/*.zip dist/Roadie-Setup-*.exe --title "Roadie ${{ github.ref_name }}" --generate-notes

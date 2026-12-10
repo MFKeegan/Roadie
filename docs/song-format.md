@@ -5,7 +5,7 @@ Roadie loads existing songs charted in [Moonscraper Chart Editor](https://github
 > [!NOTE]
 > How these songs map onto Stage Tour's own instruments and difficulties will be worked out once the game is out. The folder layout below won't change for players.
 
-Put each song in its own folder inside `ue4ss/Mods/Roadie/Songs/`:
+Put each song in its own folder inside `UserData\Roadie\Songs\` in the game folder (the one with `StageTour.exe`):
 
 ```
 Songs/
@@ -24,9 +24,29 @@ Song packs can keep songs in subfolders (for example `Songs/My Pack/Tier 1/My So
 
 The folder's path inside `Songs` is the song's ID on your PC.
 
+## Roadie Settings
+
+Roadie adds **Roadie Settings** to the game's main menu, between Settings and Quit Game. It has two tabs:
+
+- **Song Folders**: Roadie's own `Songs` folder, then your other song folders with how many songs each one has (or why it can't be scanned). Choose **Add a song folder** to pick one in a Windows folder window, choose a folder to change it, or remove it (your songs stay where they are). Choose **Rescan songs** after adding, changing or removing songs.
+- **Keybinds**: Roadie's keys. Choose one and press the new key (with Ctrl, Shift or Alt if you like), or clear it, or put it back to its usual key.
+
+Use it with the same buttons as the game's menus (guitar, gamepad or keyboard) or with the keyboard:
+
+| Button | Keyboard | Does |
+|---|---|---|
+| Up / Down | Up / Down | Move |
+| Left / Right | Left / Right | Switch tab |
+| Green | Enter | Choose |
+| Red | Esc | Back, or close Roadie Settings |
+| Yellow | Delete | Remove a folder, or clear a key |
+| Blue | Backspace | Put a key back to its usual key |
+
+Changes are saved to `UserData\Roadie\settings.ini` straight away. If a game update moves the main menu around, Roadie leaves the menu alone and says so in its log; you can still edit `settings.ini` by hand.
+
 ## Your own song folders
 
-Songs can also stay where they already are, such as your Clone Hero `Songs` folder. Add those folders in the **Roadie Settings** menu in the game (coming once the game is out), which saves them to `ue4ss/Mods/Roadie/settings.ini`. Until the menu exists, edit that file yourself and press F7 in the game to rescan:
+Songs can also stay where they already are, such as your Clone Hero `Songs` folder. Add those folders in [Roadie Settings](#roadie-settings), or list them in `UserData\Roadie\settings.ini`, which Roadie creates the first time it runs, then press F7 in the game to rescan.
 
 ```ini
 [folders]
@@ -34,7 +54,26 @@ Songs can also stay where they already are, such as your Clone Hero `Songs` fold
 2 = E:\More Songs
 ```
 
-Songs in these folders follow the same rules as in `Songs`, including song packs in subfolders. Use full paths. Each number is the folder's ID; keep it the same when you change a path. A folder can't be inside another one on the list, or inside Roadie's own `Songs` folder, since its songs would show up twice. Roadie's own `Songs` folder is always scanned. Upgrading Roadie never replaces `settings.ini`. A folder whose path has a Windows setting name between `%` signs (like `%PATH%`) can't be scanned; rename it to remove the `%` signs.
+Songs in these folders follow the same rules as in `Songs`, including song packs in subfolders. Use full paths. Each number is the folder's ID; keep it the same when you change a path. A folder can't be inside another one on the list, or inside Roadie's own `Songs` folder, since its songs would show up twice. Roadie's own `Songs` folder is always scanned. Upgrading Roadie never replaces `settings.ini`, and neither does uninstalling it. A folder whose path has a Windows setting name between `%` signs (like `%PATH%`) can't be scanned; rename it to remove the `%` signs.
+
+## Keybinds
+
+Change Roadie's keys in [Roadie Settings](#roadie-settings), or in the same `settings.ini`:
+
+```ini
+[keybinds]
+rescan = F7
+```
+
+| Action | Default | What it does |
+|---|---|---|
+| `rescan` | `F7` | Rereads `settings.ini` and scans every song folder again |
+
+A key can have `Ctrl+`, `Shift+` and `Alt+` in front, like `Ctrl+Shift+R`. Key names: `F1` to `F24`, `A` to `Z`, `0` to `9`, `Numpad0` to `Numpad9`, `NumpadPlus`, `NumpadMinus`, `NumpadMultiply`, `NumpadDivide`, `NumpadPeriod`, `Insert`, `Delete`, `Home`, `End`, `PageUp`, `PageDown`, `Pause`, `ScrollLock`, and the punctuation keys (`` ` `` `-` `=` `[` `]` `\` `;` `'` `,` `.` `/`). Leave the value empty for no key. Keys only work while the game window is in front.
+
+Some keys can't be used, so a keybind never fires while you move around a menu or clashes with Windows or Steam: Escape, Enter, Space, Tab, Backspace and the arrow keys on their own, F12 (Steam screenshots), Shift+Tab (Steam overlay), Alt+F4, Alt+Tab and Alt+Enter. Two actions can't share a key. If a key in `settings.ini` can't be used, Roadie says why in its log and leaves that action without a key; Roadie Settings says why on the spot. Keybinds are off while Roadie Settings is open.
+
+## Online play
 
 For online play (planned), songs will likely be matched by their chart contents rather than folder names, so two players' copies of the same song match even if their folders are named differently.
 

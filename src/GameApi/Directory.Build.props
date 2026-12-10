@@ -1,0 +1,33 @@
+<Project>
+  <!--
+    Reference-only stand-ins for the few Unity APIs the mod calls. Roadie.dll is
+    compiled against these so it builds anywhere (CI has no copy of the game); in
+    the game, the same names resolve to the assemblies MelonLoader generates, in
+    MelonLoader\Il2CppAssemblies. They declare names and signatures only (every
+    body throws) and never ship: tests/Roadie.E2E.Tests/GameApiTests.cs checks
+    every one of them against the real assemblies when the game is installed.
+
+    The assembly versions must match the generated assemblies' (.NET won't load a
+    lower version than the one referenced), so they're fixed here and don't follow
+    -p:Version.
+  -->
+  <Import Project="..\..\Directory.Build.props" />
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <AnalysisLevel>none</AnalysisLevel>
+    <EnforceCodeStyleInBuild>false</EnforceCodeStyleInBuild>
+    <!-- lower-case members (Unity's names), unused parameters -->
+    <NoWarn>$(NoWarn);CS8981;IDE1006;IDE0060;CA1822</NoWarn>
+    <AssemblyVersion>0.0.0.0</AssemblyVersion>
+    <FileVersion>0.0.0.0</FileVersion>
+    <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
+    <GenerateAssemblyFileVersionAttribute>false</GenerateAssemblyFileVersionAttribute>
+    <GenerateAssemblyInformationalVersionAttribute>false</GenerateAssemblyInformationalVersionAttribute>
+    <IsPackable>false</IsPackable>
+    <SuppressTfmSupportBuildWarnings>true</SuppressTfmSupportBuildWarnings>
+  </PropertyGroup>
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.ReferenceAssemblyAttribute" />
+  </ItemGroup>
+</Project>

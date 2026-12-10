@@ -1,6 +1,0 @@
-return {
-    include = { "mod/Roadie/Scripts/.+$" },
-    exclude = { "tests/" },
-    statsfile = "luacov.stats.out",
-    reportfile = "luacov.report.out",
-}
