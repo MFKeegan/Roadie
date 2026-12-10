@@ -5,7 +5,7 @@ Unofficial custom song loader (and potential modding API?) for **[Stage Tour](ht
 Don't have the game yet? Get it from the [official site](https://stagetour.com/) or on [Steam](https://store.steampowered.com/app/4452700/STAGE_TOUR/).
 
 > [!WARNING]
-> **Roadie is in early development and has no release yet.** Playing custom charts is built but still has to be tested in the game. Watch or star this repo to get notified when the first release is out.
+> **Roadie is in early development.** Expect some rough edges, and please [report problems](#reporting-problems). Get it from the [Releases page](https://github.com/MFKeegan/Roadie/releases/latest).
 
 Stage Tour is a Unity game, so Roadie is a [MelonLoader](https://github.com/LavaGang/MelonLoader) mod.
 
@@ -37,9 +37,6 @@ Roadie doesn't include charting tools. Make or edit charts in Moonscraper Chart 
 That's it. Roadie runs on [MelonLoader](https://github.com/LavaGang/MelonLoader), a Unity mod loader, and the installer and the full zip already include it. The first time the game starts with MelonLoader, it takes longer while MelonLoader sets itself up, and it may ask to install the .NET 6 runtime.
 
 ## Installation
-
-> [!NOTE]
-> There's no release yet. These are the steps the first release will use.
 
 Each release has three downloads:
 

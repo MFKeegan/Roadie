@@ -28,8 +28,7 @@ docs/                  song format and these notes
 
 You need the [.NET 10 SDK](https://dotnet.microsoft.com/download) (`winget install Microsoft.DotNet.SDK.10`). The mod targets .NET 6, which is what MelonLoader runs mods on; the SDK builds it fine. Open `Roadie.slnx` in Visual Studio, Rider or VS Code, or use the `dotnet` command line.
 
-What works now: Roadie loads in the game, scans and validates song folders (Roadie's own plus the player's, including song packs) on a background thread, parses charts (`notes.chart` and `notes.mid`), reads and writes `settings.ini`, rescans on a keybind (F7 by default), and adds **Roadie Settings** (song folders, keybinds and updates) to the game's main menu.
-Written but not yet tested in the game: custom songs in Quickplay (see [Quickplay](#quickplay)), and using Roadie Settings with a guitar or the mouse.
+What works now: Roadie loads in the game, scans and validates song folders (Roadie's own plus the player's, including song packs) on a background thread, parses charts (`notes.chart` and `notes.mid`), reads and writes `settings.ini`, rescans on a keybind (F7 by default), adds **Roadie Settings** (song folders, keybinds and updates) to the game's main menu, and lists and plays custom songs in Quickplay (see [Quickplay](#quickplay)).
 Not done yet: online play with custom songs, vocals, `.opus` audio, lip sync and light shows.
 
 ## The game's code

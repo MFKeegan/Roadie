@@ -10,6 +10,7 @@
   Anything after the switches goes to the test runner, for example:
     scripts/test.ps1 -Unit --filter-class "*FuzzTests"
 #>
+[CmdletBinding(PositionalBinding = $false)]
 param(
     [switch]$Unit,
     [switch]$Coverage,
