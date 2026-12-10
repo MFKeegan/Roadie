@@ -62,7 +62,7 @@ public class UpdateCheckerTests
         checker.CheckAtStart(true);
         var message = "Roadie " + latest[1..] + " is out (you have " + current + ")";
         Assert.Equal(newer, checker.Newer != null);
-        Assert.Equal(newer, _log.Has("[INFO] " + message + ". Get it from " + UpdateChecker.DownloadPage));
+        Assert.Equal(newer, _log.Has("[INFO] " + message + ": " + UpdateChecker.DownloadPage));
         Assert.Equal(newer ? message : "Roadie is up to date", checker.Status);
     }
 

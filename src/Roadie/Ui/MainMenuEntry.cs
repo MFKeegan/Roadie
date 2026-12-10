@@ -41,7 +41,7 @@ internal static class MainMenuEntry
         _log = log;
 
         var methods = GameMethods.Find(
-            GameNames.MenuMethods, "Roadie Settings won't be in the main menu. You can still edit settings.ini.", log);
+            GameNames.MenuMethods, "no Roadie Settings. Edit settings.ini instead.", log);
         if (methods == null)
         {
             return false;
@@ -80,7 +80,7 @@ internal static class MainMenuEntry
         var settings = buttons?.Find(GameNames.SettingsButton);
         if (buttons == null || settings == null)
         {
-            _log?.Warn("Couldn't find the main menu's Settings button (the game may have updated): Roadie Settings won't be in the main menu");
+            _log?.Warn("Can't find the Settings button (game updated?): no Roadie Settings. Edit settings.ini instead.");
             return;
         }
 

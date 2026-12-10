@@ -19,7 +19,7 @@ internal static class GameMethods
                 : null;
             if (found == null)
             {
-                log.Warn("Can't find " + type + "." + method + " in the game (it may have updated): " + without);
+                log.Warn("Can't find " + type + "." + method + " (game updated?): " + without);
                 return null;
             }
 

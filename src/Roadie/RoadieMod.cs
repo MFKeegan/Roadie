@@ -25,8 +25,6 @@ public sealed class RoadieMod : MelonMod
     public override void OnInitializeMelon()
     {
         var log = new MelonLog(LoggerInstance, () => _app?.Settings.Debug == true);
-        log.Info("Roadie " + ModInfo.Version + " loading");
-
         _app = new RoadieApp(RealFileSystem.Instance, log, Path.Combine(MelonEnvironment.UserDataDirectory, "Roadie"));
         _app.EnsureSongsDir();
         _app.EnsureSettingsFile();
@@ -44,6 +42,7 @@ public sealed class RoadieMod : MelonMod
         try
         {
             GameHooks.Install(new GameContext(_app, _screen, gameKeybinds, log), HarmonyInstance);
+            log.Info("Roadie " + ModInfo.Version + " loaded");
         }
         catch (Exception e)
         {

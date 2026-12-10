@@ -106,7 +106,7 @@ internal static class GameControls
                 _listed = true;
                 _ctx?.GameKeybinds.SetBindings(set.Bindings);
                 _ctx?.Screen.SetGameControls(json);
-                _ctx?.Log.Info("Found " + set.Bindings.Count + " keyboard controls in the game");
+                _ctx?.Log.Debug("Found " + set.Bindings.Count + " keyboard controls");
             }
 
             Apply(set);

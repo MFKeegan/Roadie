@@ -41,28 +41,43 @@ public class RoadieAppTests
         Assert.Equal("One", song.Id);
         Assert.Equal(RoadieApp.BuiltinId, song.Source);
         Assert.Equal(new FolderScan(SongsDir, 1, null), _app.Folders[RoadieApp.BuiltinId]);
-        Assert.True(_log.Has("[INFO] Found 1 custom song(s) in " + SongsDir));
-        Assert.False(_log.Has("in total"));
+        Assert.True(_log.Has("[INFO] " + SongsDir + ": 1 song"));
     }
 
     [Fact]
-    public void Says_how_to_fix_a_missing_Songs_folder()
+    public void Reports_a_missing_Songs_folder()
     {
         _app.Rescan();
         Assert.Empty(_app.Songs);
         Assert.Equal("folder not found", _app.Folders[RoadieApp.BuiltinId].Error);
-        Assert.True(_log.Has("[WARN] Songs folder not found (" + SongsDir + "). Create it and press F7 to rescan."));
+        Assert.True(_log.Has("[WARN] Can't scan " + SongsDir + ": folder not found"));
     }
 
     [Fact]
-    public void Names_the_players_own_rescan_key_or_says_there_is_none()
+    public void Logs_one_line_when_there_are_no_songs()
     {
-        WriteSettings("[keybinds]\nrescan = Ctrl+R\n");
+        _fs.AddDir(SongsDir);
         _app.Rescan();
-        Assert.True(_log.Has("press Ctrl+R to rescan"));
-        WriteSettings("[keybinds]\nrescan =\n");
+        Assert.Equal("[INFO] No songs found. Add a folder in Roadie Settings.", Assert.Single(_log.Lines));
+    }
+
+    [Fact]
+    public void Counts_duplicates_and_names_them_in_debug_mode_only()
+    {
+        const string chart = "[Song]\n{\n  Resolution = 192\n}\n[SyncTrack]\n{\n  0 = TS 4\n  0 = B 120000\n}\n[ExpertSingle]\n{\n  192 = N 0 0\n}\n";
+        foreach (var name in new[] { "One", "Two" })
+        {
+            var folder = SongsDir + @"\" + name;
+            _fs.AddFile(folder + @"\song.ini", Ini).AddFile(folder + @"\notes.chart", chart).AddFile(folder + @"\song.ogg");
+        }
+
+        _fs.AddFile(SongsDir + @"\Bad\song.ogg");
         _app.Rescan();
-        Assert.True(_log.Has("press the rescan key to rescan"));
+        Assert.True(_log.Has("[INFO] 1 song ready, 1 duplicate, 1 skipped"));
+        Assert.False(_log.Has("duplicate chart"));
+        WriteSettings("[general]\ndebug = true\n");
+        _app.Rescan();
+        Assert.True(_log.Has("[DEBUG] Skipped " + SongsDir + @"\Two: duplicate chart"));
     }
 
     [Fact]
@@ -77,7 +92,7 @@ public class RoadieAppTests
     {
         _fs.Failures[SongsDir] = new UnauthorizedAccessException("read-only");
         _app.EnsureSongsDir();
-        Assert.True(_log.Has("[WARN] Couldn't create the Songs folder " + SongsDir + ": read-only"));
+        Assert.True(_log.Has("[WARN] Couldn't create " + SongsDir + ": read-only"));
     }
 
     [Fact]
@@ -120,7 +135,7 @@ public class RoadieAppTests
         Assert.Equal(new[] { "1:Song", "2:Pack/Deep", "Song" }, _app.Songs.Select(s => s.Id).OrderBy(s => s, StringComparer.Ordinal));
         Assert.Equal(new[] { 0, 1, 2 }, _app.Folders.Keys.OrderBy(k => k));
         Assert.Equal(1, _app.Songs.Single(s => s.Id == "1:Song").Source);
-        Assert.True(_log.Has("[INFO] 3 custom song(s) in total"));
+        Assert.True(_log.Has(@"[INFO] D:\CH: 1 song"));
     }
 
     [Fact]
@@ -135,7 +150,7 @@ public class RoadieAppTests
             new ScanProblem("Bad", "missing song.ini", 0),
             new ScanProblem(@"D:\CH\Pack\Broken", "missing song.ini", 1),
         }, _app.Problems);
-        Assert.True(_log.Has(@"[WARN] Skipping D:\CH\Pack\Broken: missing song.ini"));
+        Assert.True(_log.Has(@"[WARN] Skipped D:\CH\Pack\Broken: missing song.ini"));
     }
 
     [Fact]
@@ -150,8 +165,8 @@ public class RoadieAppTests
         Assert.Equal(new FolderScan(@"D:\Gone", 0, "folder not found"), _app.Folders[1]);
         Assert.Equal(new FolderScan(@"F:\Locked", 0, "Access denied"), _app.Folders[3]);
         Assert.Single(_app.Songs);
-        Assert.True(_log.Has(@"[WARN] Can't scan song folder D:\Gone: folder not found"));
-        Assert.True(_log.Has(@"[WARN] Can't scan song folder F:\Locked: Access denied"));
+        Assert.True(_log.Has(@"[WARN] Can't scan D:\Gone: folder not found"));
+        Assert.True(_log.Has(@"[WARN] Can't scan F:\Locked: Access denied"));
     }
 
     [Fact]
